@@ -443,3 +443,6 @@ __pycache__/
 .env.*
 !.env.example
 .github/instructions/
+
+# Veri dosyaları
+ml-python/data/
