@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="FinPulse.Api/FinPulse.Api.csproj" />
+  <Project Path="FinPulse.Application/FinPulse.Application.csproj" />
+  <Project Path="FinPulse.Domain/FinPulse.Domain.csproj" />
+  <Project Path="FinPulse.Infrastructure/FinPulse.Infrastructure.csproj" />
+</Solution>
