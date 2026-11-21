@@ -131,8 +131,8 @@ sequenceDiagram
 4. **Gerçek zamanlılık = sunucunun itmesi (SignalR).** Panel sürekli sorgu atmaz; değişiklik olunca sunucu haber verir.
 5. **Dil modeli yalnızca arayüz.** Hesap yapmaz, veriye doğrudan erişmez; araştırma sorusu ML.NET tarafıyla ilgilidir.
 6. **Gizli bilgiler koda girmez.** Geliştirmede user-secrets, Docker'da ortam değişkeni (EVDS anahtarı, LLM anahtarı, JWT imza anahtarı, bağlantı cümleleri).
+7. **MediatR yerine kendi basit yapımız (madde 26).** Her istek bir sınıf (`GetForecastQuery`), her isteği tek bir handler karşılar; doğrulama ve loglama gibi ortak adımlar küçük bir dispatcher'da bir kez yazılır. Gerekçe: dış bağımlılık ve lisans sorunu yok, "isteği kim karşılıyor?" sorusu kodda açıkça görülür, öğrenme projesi için mekanizmanın kendisini yazmak öğretici.
 
 ## 5. Açık sorular
 
 - ML kodu Infrastructure içinde bir klasör mü, ayrı `FinPulse.ML` projesi mi? (madde 80'de karar verilecek; ilk tercih klasör, büyürse ayrılır)
-- CQRS için MediatR mı, kendi basit yapımız mı? (madde 26; MediatR'ın yeni sürümleri ticari lisanslı, sürüm o gün kontrol edilecek)
