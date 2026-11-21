@@ -1,16 +1,29 @@
-# FinPulse
+# finpulse
 
-Real-time financial analysis and forecasting platform for SMEs, built entirely within the .NET ecosystem (ML.NET, Semantic Kernel, SignalR).
+real-time financial analysis and forecasting for smes, built entirely on the .net ecosystem.
 
-> **Status:** 🚧 In development (graduation project, ÇOMÜ Computer Engineering)
+> 🚧 in development · graduation project, çomü computer engineering
 
-## Planned tech stack
+## what it does
 
-ASP.NET Core · PostgreSQL · Redis · SignalR · ML.NET · Semantic Kernel · Angular · Docker
+- live exchange rates from the central bank of türkiye (tcmb evds)
+- cash flow forecasts for the next 30 / 60 / 90 days
+- what-if scenarios for currency shocks on fx liabilities
+- anomaly detection on daily cash flow
+- ask questions about your finances in plain language
 
-## Repository structure
+## research question
 
-- `src/` – .NET solution (API, domain, ML.NET models)
-- `client/` – Angular frontend
-- `ml-python/` – Python/Prophet baseline for forecast comparison
-- `docs/` – Report notes and diagrams
+can a .net shop run these analyses without leaving its own ecosystem and still get results close to python? ml.net models (ssa and a calendar-aware regression) are compared against prophet on real daily cash flow data from 54 smes.
+
+## tech stack
+
+asp.net core · postgresql · redis · signalr · ml.net · microsoft agent framework · angular · docker
+
+## repository structure
+
+- `src/` – .net solution (api, domain, ml.net models)
+- `client/` – angular frontend
+- `ml-python/` – python / prophet baseline for the forecast comparison
+- `experiments/` – small learning projects (ml.net sandbox)
+- `docs/` – design decisions and report notes
