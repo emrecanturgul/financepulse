@@ -1,0 +1,36 @@
+# Local dev dependencies only; the API runs on the host during development (task 155 adds it here).
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: finpulse-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-finpulse}
+      POSTGRES_USER: ${POSTGRES_USER:-finpulse}
+      # Fail fast instead of starting with an empty password.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      # Bound to localhost so the DB is not exposed to the local network.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # PG 18 image keeps data under /var/lib/postgresql/18/docker, so mount the parent.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8.10-alpine
+    container_name: finpulse-redis
+    ports:
+      - "127.0.0.1:6379:6379"
+    # No volume: Redis only holds cache data that can be rebuilt from PostgreSQL/TCMB.
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
