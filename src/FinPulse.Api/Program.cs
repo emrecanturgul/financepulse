@@ -1,8 +1,15 @@
+using FinPulse.Infrastructure;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+
+// Comes from user-secrets in development; fail at startup rather than on the first query.
+var connectionString = builder.Configuration.GetConnectionString("FinPulse")
+    ?? throw new InvalidOperationException("Connection string 'FinPulse' is missing. Set it with dotnet user-secrets.");
+builder.Services.AddInfrastructure(connectionString);
 
 var app = builder.Build();
 
