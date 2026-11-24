@@ -1,5 +1,8 @@
+using System.Globalization;
 using FinPulse.Application.Abstractions.Messaging;
+using FinPulse.Application.Behaviors;
 using FinPulse.Application.Messaging;
+using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FinPulse.Application;
@@ -21,7 +24,15 @@ public static class DependencyInjection
         foreach (var (contract, type) in handlers)
             services.AddScoped(contract, type);
 
-        // Pipeline behaviors are registered explicitly (tasks 27, 29) because their order matters.
+        // Validators are internal like handlers, so scanning must include internal types.
+        services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, ServiceLifetime.Scoped, includeInternalTypes: true);
+
+        // Fixed to Turkish so messages do not change with the server's OS language (e.g. English in Docker).
+        ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("tr");
+
+        // Order matters: registration order = execution order. Logging (task 29) must be registered before this.
+        services.AddScoped(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+
         return services;
     }
 }
