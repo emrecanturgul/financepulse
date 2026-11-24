@@ -1,3 +1,4 @@
+using FinPulse.Api.ExceptionHandling;
 using FinPulse.Application;
 using FinPulse.Infrastructure;
 
@@ -13,7 +14,16 @@ var connectionString = builder.Configuration.GetConnectionString("FinPulse")
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(connectionString);
 
+// Every error response uses the same RFC 9457 shape (with traceId), so the client parses errors one way.
+builder.Services.AddProblemDetails();
+// Handlers are tried in registration order; the catch-all must stay last or it would swallow validation errors.
+builder.Services.AddExceptionHandler<ValidationExceptionHandler>();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
 var app = builder.Build();
+
+// First in the pipeline so it catches exceptions thrown by every middleware and endpoint after it.
+app.UseExceptionHandler();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
