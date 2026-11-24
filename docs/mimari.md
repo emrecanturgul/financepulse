@@ -123,6 +123,32 @@ sequenceDiagram
 - **`CompanyId` modelden değil, JWT'den gelir.** Model bir fonksiyonu yanlış parametreyle çağırsa bile başka şirketin verisine ulaşamaz (madde 117).
 - Sağlayıcı `IChatClient` arkasındadır; Azure → OpenAI → Ollama geçişi kod değil ayar değişikliğidir.
 
+### 3.6 Tahminden aksiyona (A–F; madde 39a–148a)
+
+Tahmin tek başına "önümüzdeki 90 günde net nakit akışı şu" der. Yönetici ise "nakdim ne zaman sıkışır, ne yapabilirim?" diye sorar. Bu bölümdeki özellikler tahmini o soruya cevap verecek biçime çevirir.
+
+```mermaid
+flowchart LR
+    Bal[Başlangıç bakiyesi<br/>+ minimum tampon] --> Cal
+    Plan[(Planlı ödemeler<br/>maaş, kira, taksit, çek)] -- "kesin" --> Cal
+    Fc[Tahmin servisi<br/>90 gün + güven aralığı] -- "belirsiz kısım" --> Cal
+    Inv[(Faturalar)] --> Delay[Tahsilat gecikmesi<br/>F]
+    Delay -- "beklenen tahsil günü" --> Cal
+    What[What-if varsayımları<br/>C] -- "sanal planlı ödeme" --> Cal
+    Cal[Nakit takvimi<br/>A] --> Run[Sıkışma tarihi<br/>ve olasılığı]
+    Run --> Rules[Öneri kuralları<br/>C]
+    Bud[Bütçe gerçekleşme<br/>+ ay sonu projeksiyonu<br/>B] --> Rules
+    Fx[Döviz pozisyonu] --> Rules
+    Rules --> Cards[Öneri kartları<br/>panel + sohbet]
+```
+
+- **Nakit takvimi (A) iki tür bilgiyi birleştirir.** Kesin bilinenler (planlı ödemeler, tahsilatlar) tahmin edilmez, olduğu gibi eklenir; ML modeli yalnızca gerçekten belirsiz olan kısmı tahmin eder. Sonuç, başlangıç bakiyesinden yürüyen günlük bakiye ve güven bandıdır. Sıkışma tarihi, bakiyenin minimum tamponun altına ilk düştüğü gündür; olasılığın nasıl hesaplanacağı (güven aralığından ya da simülasyonla) madde 91b'de seçilir.
+- **What-if (C) yeni bir model değildir.** Her varsayım (yeni eleman, tek seferlik ödeme, tahsilat gecikmesi, kur şoku) nakit takvimine eklenen sanal bir planlı kalemdir ve aynı hesap yeniden çalışır. Madde 92'deki kur senaryosu bunun özel bir hâli olur.
+- **Öneriler (C) kural tabanlıdır.** Sayıları kurallar üretir (ör. "X ödemesini 14 gün ertelemek açığı kapatır"), her kart hangi kuraldan ve hangi hesaptan çıktığını gösterir. Dil modeli yalnızca açıklar (karar 5). Kartlarda "yatırım tavsiyesi değildir" notu bulunur.
+- **Bütçe (B):** ay sonu projeksiyonu = bu ay harcanan + kalan günler için kategori tahmini. Eşik (%80 / %100) aşılınca SignalR bildirimi gider (madde 62a).
+- **Reel görünüm (D)** ayrı veri saklamaz; raporlamada bir seçenektir: reel tutar = nominal tutar × (TÜFE_baz ay / TÜFE_işlem ayı). TÜFE, kurla aynı EVDS istemcisiyle çekilir.
+- **Otomatik kategori (E) ve tahsilat gecikmesi (F)** ML.NET'in zaman serisi dışındaki yeteneklerini (metin sınıflandırma, regresyon) kullanır. Araştırma sorusunu "yalnızca tahmin" dışına genişletir; ölçütler makro F1 ve MAE (gün), her biri basit bir baseline'la karşılaştırılır.
+
 ## 4. Kararlar
 
 1. **Modüler monolit, tek API süreci.** Tek kişilik projede mikroservisin maliyeti faydasından büyük.
@@ -134,6 +160,8 @@ sequenceDiagram
 7. **MediatR yerine kendi basit yapımız (madde 26).** Her istek bir sınıf (`GetForecastQuery`), her isteği tek bir handler karşılar; doğrulama ve loglama gibi ortak adımlar küçük bir dispatcher'da bir kez yazılır. Gerekçe: dış bağımlılık ve lisans sorunu yok, "isteği kim karşılıyor?" sorusu kodda açıkça görülür, öğrenme projesi için mekanizmanın kendisini yazmak öğretici.
 
 8. **Repository / Unit of Work yerine `IAppDbContext` (madde 25).** Application'da tek bir arayüz `DbSet`'leri ve `SaveChangesAsync`'i açar; Infrastructure'daki `AppDbContext` bunu gerçekler. EF Core'un `DbSet`'i zaten repository, `SaveChangesAsync`'i zaten unit of work görevi görür; üstüne generic repository yazmak yalnızca kod ekler. Bedeli: Application, EF Core paketine (yalnızca çekirdek, PostgreSQL'e değil) bağımlıdır ve kullanım senaryosu testleri hafif bir veritabanı ister (SQLite in-memory veya Testcontainers, madde 52). Şirket filtresinin her sorguda unutulma riski madde 117'de EF Core global query filter ile kapatılır.
+
+9. **Tahminden aksiyona katmanı hesap tabanlıdır (A–F, bölüm 3.6).** Nakit takvimi, sıkışma tarihi, what-if ve öneriler deterministik hesaplardır; ML yalnızca belirsiz kısmı (gelecek nakit akışı, tahsilat gecikmesi, kategori) üretir, dil modeli yalnızca anlatır. Gerekçe: her önerinin sayısı geriye doğru izlenebilir ve unit testle sabitlenebilir (madde 102a); tahmin modeli değişse bile öneri mantığı aynı kalır.
 
 ## 5. Açık sorular
 
