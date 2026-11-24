@@ -1,3 +1,4 @@
+using FinPulse.Application.Abstractions;
 using FinPulse.Domain.Entities;
 using FinPulse.Domain.Enums;
 using FinPulse.Domain.ValueObjects;
@@ -5,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinPulse.Infrastructure.Persistence;
 
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options), IAppDbContext
 {
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<User> Users => Set<User>();

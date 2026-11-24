@@ -133,6 +133,8 @@ sequenceDiagram
 6. **Gizli bilgiler koda girmez.** Geliştirmede user-secrets, Docker'da ortam değişkeni (EVDS anahtarı, LLM anahtarı, JWT imza anahtarı, bağlantı cümleleri).
 7. **MediatR yerine kendi basit yapımız (madde 26).** Her istek bir sınıf (`GetForecastQuery`), her isteği tek bir handler karşılar; doğrulama ve loglama gibi ortak adımlar küçük bir dispatcher'da bir kez yazılır. Gerekçe: dış bağımlılık ve lisans sorunu yok, "isteği kim karşılıyor?" sorusu kodda açıkça görülür, öğrenme projesi için mekanizmanın kendisini yazmak öğretici.
 
+8. **Repository / Unit of Work yerine `IAppDbContext` (madde 25).** Application'da tek bir arayüz `DbSet`'leri ve `SaveChangesAsync`'i açar; Infrastructure'daki `AppDbContext` bunu gerçekler. EF Core'un `DbSet`'i zaten repository, `SaveChangesAsync`'i zaten unit of work görevi görür; üstüne generic repository yazmak yalnızca kod ekler. Bedeli: Application, EF Core paketine (yalnızca çekirdek, PostgreSQL'e değil) bağımlıdır ve kullanım senaryosu testleri hafif bir veritabanı ister (SQLite in-memory veya Testcontainers, madde 52). Şirket filtresinin her sorguda unutulma riski madde 117'de EF Core global query filter ile kapatılır.
+
 ## 5. Açık sorular
 
 - ML kodu Infrastructure içinde bir klasör mü, ayrı `FinPulse.ML` projesi mi? (madde 80'de karar verilecek; ilk tercih klasör, büyürse ayrılır)
