@@ -30,7 +30,8 @@ public static class DependencyInjection
         // Fixed to Turkish so messages do not change with the server's OS language (e.g. English in Docker).
         ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("tr");
 
-        // Order matters: registration order = execution order. Logging (task 29) must be registered before this.
+        // Registration order = execution order (first is outermost). Logging wraps validation so rejections are logged too.
+        services.AddScoped(typeof(IPipelineBehavior<,>), typeof(LoggingBehavior<,>));
         services.AddScoped(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 
         return services;
