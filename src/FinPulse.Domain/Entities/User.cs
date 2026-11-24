@@ -54,4 +54,13 @@ public sealed class User
         Role = role;
         CreatedAt = createdAt;
     }
+
+    // Used for password changes and for upgrading old hashes after a successful login (SuccessRehashNeeded).
+    public void ChangePasswordHash(string passwordHash)
+    {
+        if (string.IsNullOrWhiteSpace(passwordHash))
+            throw new ArgumentException("Password hash is required.", nameof(passwordHash));
+
+        PasswordHash = passwordHash;
+    }
 }
