@@ -10,7 +10,7 @@ internal static class ExchangeRateEndpoints
 {
     public static IEndpointRouteBuilder MapExchangeRateEndpoints(this IEndpointRouteBuilder app)
     {
-        // Rates are shared reference data: any signed-in user reads them (fallback policy), only managers import.
+        // Rates are shared reference data: any signed-in user reads them (fallback policy).
         var group = app.MapGroup("/api/exchange-rates").WithTags("ExchangeRates");
 
         group.MapGet("/", async ([AsParameters] GetExchangeRatesQuery query, IDispatcher dispatcher, CancellationToken cancellationToken) =>
@@ -22,10 +22,16 @@ internal static class ExchangeRateEndpoints
                 ? Results.Ok(rate)
                 : Results.NotFound());
 
-        // Runs several EVDS calls, so it is a POST (not safe to repeat blindly), though re-running is harmless.
-        group.MapPost("/import", async (ImportExchangeRatesCommand command, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            TypedResults.Ok(await dispatcher.Send(command, cancellationToken)))
-            .RequireAuthorization(Policies.Manager);
+        // Rates belong to every company, yet anyone who signs up becomes a Manager of their own company, so a Manager-only
+        // import would let any stranger spend the shared EVDS quota. Until a system job does this (tasks 47, 55),
+        // the import exists only in development.
+        if (app.ServiceProvider.GetRequiredService<IHostEnvironment>().IsDevelopment())
+        {
+            // Runs several EVDS calls, so it is a POST (not safe to repeat blindly), though re-running is harmless.
+            group.MapPost("/import", async (ImportExchangeRatesCommand command, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await dispatcher.Send(command, cancellationToken)))
+                .RequireAuthorization(Policies.Manager);
+        }
 
         return app;
     }
