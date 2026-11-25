@@ -1,0 +1,35 @@
+<header class="topbar">
+  <strong class="brand">FinPulse</strong>
+  @if (auth.currentUser(); as user) {
+    <span class="company">{{ user.companyName }}</span>
+    <span class="spacer"></span>
+    <span class="who">{{ user.fullName }} · {{ roleLabels[user.role] }}</span>
+    <button class="btn btn-quiet" type="button" (click)="logout()">Çıkış</button>
+  }
+</header>
+
+<div class="body">
+  <nav class="sidebar" aria-label="Ana menü">
+    <ul>
+      @for (item of menu; track item.path) {
+        <li>
+          <a [routerLink]="item.path" routerLinkActive="active">{{ item.label }}</a>
+        </li>
+      }
+      <li>
+        <a routerLink="/ayarlar" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
+          >Ayarlar</a
+        >
+        @if (auth.isManager()) {
+          <ul class="sub">
+            <li><a routerLink="/ayarlar/kullanicilar" routerLinkActive="active">Kullanıcılar</a></li>
+          </ul>
+        }
+      </li>
+    </ul>
+  </nav>
+
+  <main class="content">
+    <router-outlet />
+  </main>
+</div>

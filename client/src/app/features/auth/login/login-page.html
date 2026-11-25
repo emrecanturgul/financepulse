@@ -1,0 +1,27 @@
+<main class="auth-page">
+  <form class="card auth-card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <h1>FinPulse</h1>
+    <p class="muted">Hesabınıza giriş yapın.</p>
+
+    @if (message(); as text) {
+      <p class="alert" role="alert">{{ text }}</p>
+    }
+
+    <div class="field">
+      <label for="email">E-posta</label>
+      <input id="email" type="email" formControlName="email" autocomplete="username" />
+      <app-field-error [control]="form.controls.email" />
+    </div>
+
+    <div class="field">
+      <label for="password">Parola</label>
+      <input id="password" type="password" formControlName="password" autocomplete="current-password" />
+      <app-field-error [control]="form.controls.password" />
+    </div>
+
+    <button class="btn" type="submit" [disabled]="busy()">
+      {{ busy() ? 'Giriş yapılıyor…' : 'Giriş yap' }}
+    </button>
+    <p class="muted">Hesabınız yok mu? <a routerLink="/kayit">Şirketinizi kaydedin</a></p>
+  </form>
+</main>
