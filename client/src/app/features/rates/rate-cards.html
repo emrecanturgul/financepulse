@@ -1,0 +1,55 @@
+<section [class.compact]="compact()" aria-label="Güncel kurlar">
+  @switch (state()) {
+    @case ('loading') {
+      <div class="grid" aria-busy="true" aria-label="Kurlar yükleniyor">
+        @for (n of [1, 2]; track n) {
+          <div class="rate-card skeleton" aria-hidden="true"></div>
+        }
+      </div>
+    }
+    @case ('empty') {
+      <p class="state muted">Henüz kur verisi yok.</p>
+    }
+    @case ('error') {
+      <div class="state alert" role="alert">
+        <span>Kurlar şu anda alınamadı.</span>
+        <button class="btn btn-quiet" type="button" (click)="load()">Tekrar dene</button>
+      </div>
+    }
+    @case ('ready') {
+      <div class="grid">
+        @for (card of cards(); track card.currency) {
+          <article class="rate-card">
+            <h2>{{ card.currency }} <span class="muted">{{ labels[card.currency] }}</span></h2>
+            <dl class="rates">
+              <div>
+                <dt>Alış</dt>
+                <dd>{{ formatRate(card.rate.buyingRate) }}</dd>
+              </div>
+              <div>
+                <dt>Satış</dt>
+                <dd>{{ formatRate(card.rate.sellingRate) }}</dd>
+              </div>
+            </dl>
+            @if (card.change; as change) {
+              <p [class]="'change ' + change.direction">
+                <span aria-hidden="true">{{ directionText[change.direction].arrow }}</span>
+                {{ directionText[change.direction].word }} {{ formatChange(change) }}
+                <span class="muted">önceki yayın gününe göre</span>
+              </p>
+            }
+            <p class="meta muted">
+              Kur tarihi: {{ formatDate(card.rate.date) }}
+              @if (!compact()) {
+                <br />
+              } @else {
+                ·
+              }
+              {{ sourceLine(card.rate.source) }}
+            </p>
+          </article>
+        }
+      </div>
+    }
+  }
+</section>
