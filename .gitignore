@@ -446,3 +446,6 @@ __pycache__/
 
 # Veri dosyaları
 ml-python/data/
+
+# Demo data generator: planted-anomaly labels are regenerated per run, never committed
+anomaly-labels*.json
