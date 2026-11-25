@@ -14,6 +14,9 @@ public sealed class JwtOptions
     // Short on purpose: a stolen access token is useful only briefly; the refresh token (task 32) renews it.
     public int AccessTokenMinutes { get; init; } = 15;
 
+    // How long a user stays signed in without typing the password; rotation renews it on every refresh.
+    public int RefreshTokenDays { get; init; } = 7;
+
     public byte[] GetSigningKeyBytes() => Convert.FromBase64String(SigningKey);
 
     // Called at startup so a misconfigured key fails the app immediately, not on the first login.
@@ -22,8 +25,8 @@ public sealed class JwtOptions
         if (string.IsNullOrWhiteSpace(Issuer) || string.IsNullOrWhiteSpace(Audience))
             throw new InvalidOperationException("Jwt:Issuer and Jwt:Audience must be set.");
 
-        if (AccessTokenMinutes <= 0)
-            throw new InvalidOperationException("Jwt:AccessTokenMinutes must be positive.");
+        if (AccessTokenMinutes <= 0 || RefreshTokenDays <= 0)
+            throw new InvalidOperationException("Jwt:AccessTokenMinutes and Jwt:RefreshTokenDays must be positive.");
 
         byte[] key;
         try

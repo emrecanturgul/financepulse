@@ -10,7 +10,7 @@ namespace FinPulse.Application.Features.Auth.Login;
 internal sealed class LoginCommandHandler(
     IAppDbContext db,
     IPasswordHasher passwordHasher,
-    ITokenProvider tokenProvider) : IRequestHandler<LoginCommand, AuthResponse>
+    SessionIssuer sessionIssuer) : IRequestHandler<LoginCommand, AuthResult>
 {
     // Same message for unknown email and wrong password, so the response does not reveal who has an account.
     private const string InvalidCredentials = "E-posta veya parola hatalı.";
@@ -18,7 +18,7 @@ internal sealed class LoginCommandHandler(
     // Verified against when the email is unknown, so both failures take the same ~90 ms and timing reveals nothing.
     private static string? _dummyHash;
 
-    public async Task<AuthResponse> Handle(LoginCommand request, CancellationToken cancellationToken)
+    public async Task<AuthResult> Handle(LoginCommand request, CancellationToken cancellationToken)
     {
         var email = User.NormalizeEmail(request.Email);
         var user = await db.Users.SingleOrDefaultAsync(u => u.Email == email, cancellationToken);
@@ -36,12 +36,13 @@ internal sealed class LoginCommandHandler(
 
         // The password is only available in plain text right now, so this is the one chance to re-hash with current settings.
         if (result == PasswordVerificationResult.SuccessRehashNeeded)
-        {
             user.ChangePasswordHash(passwordHasher.Hash(request.Password));
-            await db.SaveChangesAsync(cancellationToken);
-        }
 
-        var token = tokenProvider.CreateAccessToken(user);
-        return new AuthResponse(token.Token, token.ExpiresAt);
+        var session = sessionIssuer.Issue(user);
+
+        // Saves the new session and, if needed, the upgraded hash in one transaction.
+        await db.SaveChangesAsync(cancellationToken);
+
+        return session;
     }
 }

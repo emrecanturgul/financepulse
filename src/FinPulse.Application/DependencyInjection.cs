@@ -1,6 +1,7 @@
 using System.Globalization;
 using FinPulse.Application.Abstractions.Messaging;
 using FinPulse.Application.Behaviors;
+using FinPulse.Application.Features.Auth;
 using FinPulse.Application.Messaging;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +24,9 @@ public static class DependencyInjection
 
         foreach (var (contract, type) in handlers)
             services.AddScoped(contract, type);
+
+        // Scoped like the DbContext it writes to.
+        services.AddScoped<SessionIssuer>();
 
         // Validators are internal like handlers, so scanning must include internal types.
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, ServiceLifetime.Scoped, includeInternalTypes: true);

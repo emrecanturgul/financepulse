@@ -11,10 +11,10 @@ namespace FinPulse.Application.Features.Auth.Register;
 internal sealed class RegisterCommandHandler(
     IAppDbContext db,
     IPasswordHasher passwordHasher,
-    ITokenProvider tokenProvider,
-    TimeProvider timeProvider) : IRequestHandler<RegisterCommand, AuthResponse>
+    SessionIssuer sessionIssuer,
+    TimeProvider timeProvider) : IRequestHandler<RegisterCommand, AuthResult>
 {
-    public async Task<AuthResponse> Handle(RegisterCommand request, CancellationToken cancellationToken)
+    public async Task<AuthResult> Handle(RegisterCommand request, CancellationToken cancellationToken)
     {
         var email = User.NormalizeEmail(request.Email);
 
@@ -28,11 +28,11 @@ internal sealed class RegisterCommandHandler(
 
         db.Companies.Add(company);
         db.Users.Add(user);
+        var session = sessionIssuer.Issue(user);
 
-        // One SaveChanges is one transaction: a company is never left without its manager.
+        // One SaveChanges is one transaction: company, manager and first session are stored together or not at all.
         await db.SaveChangesAsync(cancellationToken);
 
-        var token = tokenProvider.CreateAccessToken(user);
-        return new AuthResponse(token.Token, token.ExpiresAt);
+        return session;
     }
 }
