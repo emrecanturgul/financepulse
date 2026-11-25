@@ -1,11 +1,14 @@
 using System.Text.Json.Serialization;
+using FinPulse.Api.Authorization;
 using FinPulse.Api.Endpoints;
 using FinPulse.Api.ExceptionHandling;
 using FinPulse.Application;
 using FinPulse.Application.Abstractions.Authentication;
+using FinPulse.Domain.Enums;
 using FinPulse.Infrastructure;
 using FinPulse.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 
@@ -57,7 +60,13 @@ try
                 ClockSkew = TimeSpan.FromSeconds(30),
             };
         });
-    builder.Services.AddAuthorization();
+    builder.Services.AddAuthorizationBuilder()
+        .AddPolicy(Policies.Manager, policy => policy.RequireRole(nameof(UserRole.Manager)))
+        // Secure by default: an endpoint someone forgets to protect still requires a signed-in user.
+        .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
+    builder.Services.AddHttpContextAccessor();
+    builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
     // Every error response uses the same RFC 9457 shape (with traceId), so the client parses errors one way.
     builder.Services.AddProblemDetails();
@@ -80,7 +89,8 @@ try
 
     if (app.Environment.IsDevelopment())
     {
-        app.MapOpenApi();
+        // The API description is public in development; the fallback policy would otherwise hide it.
+        app.MapOpenApi().AllowAnonymous();
     }
 
     app.UseHttpsRedirection();
@@ -90,6 +100,7 @@ try
     app.UseAuthorization();
 
     app.MapAuthEndpoints();
+    app.MapUserEndpoints();
 
     app.Run();
 }
