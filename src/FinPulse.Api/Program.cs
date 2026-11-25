@@ -162,6 +162,7 @@ try
 
     app.MapAuthEndpoints();
     app.MapUserEndpoints();
+    app.MapCompanyEndpoints();
     app.MapExchangeRateEndpoints();
 
     app.Run();
