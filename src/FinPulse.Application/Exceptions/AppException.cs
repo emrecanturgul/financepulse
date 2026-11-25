@@ -8,3 +8,6 @@ public sealed class ConflictException(string message) : AppException(message);
 
 // Credentials or session are not valid. → 401
 public sealed class UnauthorizedException(string message) : AppException(message);
+
+// An outside service (e.g. TCMB EVDS) failed or answered with unusable data. -> 502
+public sealed class ExternalServiceException(string message) : AppException(message);

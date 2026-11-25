@@ -7,6 +7,7 @@ using FinPulse.Application.Abstractions.Authentication;
 using FinPulse.Domain.Enums;
 using FinPulse.Infrastructure;
 using FinPulse.Infrastructure.Authentication;
+using FinPulse.Infrastructure.ExchangeRates;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
@@ -40,7 +41,8 @@ try
     var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
 
     builder.Services.AddApplication();
-    builder.Services.AddInfrastructure(connectionString, jwtOptions);
+    var evdsOptions = builder.Configuration.GetSection(EvdsOptions.SectionName).Get<EvdsOptions>() ?? new EvdsOptions();
+    builder.Services.AddInfrastructure(connectionString, jwtOptions, evdsOptions);
 
     builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         .AddJwtBearer(options =>
@@ -101,6 +103,7 @@ try
 
     app.MapAuthEndpoints();
     app.MapUserEndpoints();
+    app.MapExchangeRateEndpoints();
 
     app.Run();
 }
