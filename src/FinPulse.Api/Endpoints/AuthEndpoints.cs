@@ -1,3 +1,4 @@
+using FinPulse.Api.Authorization;
 using FinPulse.Application.Abstractions.Authentication;
 using FinPulse.Application.Abstractions.Messaging;
 using FinPulse.Application.Features.Auth;
@@ -24,11 +25,13 @@ internal static class AuthEndpoints
         group.MapPost("/register", async (RegisterCommand command, HttpResponse response, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             // 201 + Location of the new user's profile; the body already holds a token, so no second login is needed.
             TypedResults.Created("/api/auth/me", StartSession(response, await dispatcher.Send(command, cancellationToken))))
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.Auth);
 
         group.MapPost("/login", async (LoginCommand command, HttpResponse response, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             TypedResults.Ok(StartSession(response, await dispatcher.Send(command, cancellationToken))))
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.Auth);
 
         group.MapPost("/refresh", async (HttpContext context, IDispatcher dispatcher, CancellationToken cancellationToken) =>
         {
@@ -36,7 +39,8 @@ internal static class AuthEndpoints
             return TypedResults.Ok(StartSession(context.Response, await dispatcher.Send(command, cancellationToken)));
         })
         // The access token may already be expired here; the refresh cookie is the credential.
-        .AllowAnonymous();
+        .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.Auth);
 
         group.MapPost("/logout", async (HttpContext context, IDispatcher dispatcher, CancellationToken cancellationToken) =>
         {
@@ -45,7 +49,8 @@ internal static class AuthEndpoints
             // Same answer whether or not a session existed, so the endpoint reveals nothing about tokens.
             return TypedResults.NoContent();
         })
-        .AllowAnonymous();
+        .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.Auth);
 
         // Protected by the fallback policy.
         group.MapGet("/me", async (ICurrentUser currentUser, IDispatcher dispatcher, CancellationToken cancellationToken) =>

@@ -34,6 +34,10 @@ public static class DependencyInjection
         services.AddSingleton(jwtOptions);
         services.AddSingleton<ITokenProvider, JwtTokenProvider>();
 
+        // Options are bound by the host (Security:LoginThrottle); defaults apply when the section is missing.
+        services.AddMemoryCache();
+        services.AddSingleton<ILoginThrottle, MemoryLoginThrottle>();
+
         AddEvds(services, evdsOptions ?? new EvdsOptions());
 
         return services;
