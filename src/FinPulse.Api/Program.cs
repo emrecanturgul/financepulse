@@ -51,7 +51,10 @@ try
 
     builder.Services.AddApplication();
     var evdsOptions = builder.Configuration.GetSection(EvdsOptions.SectionName).Get<EvdsOptions>() ?? new EvdsOptions();
-    builder.Services.AddInfrastructure(connectionString, jwtOptions, evdsOptions);
+    var ratesOptions = builder.Configuration.GetSection(ExchangeRatesOptions.SectionName).Get<ExchangeRatesOptions>() ?? new ExchangeRatesOptions();
+    // Optional: without it rates are served from PostgreSQL only.
+    var redisConnectionString = builder.Configuration.GetConnectionString("Redis");
+    builder.Services.AddInfrastructure(connectionString, jwtOptions, evdsOptions, ratesOptions, redisConnectionString);
     builder.Services.Configure<LoginThrottleOptions>(builder.Configuration.GetSection(LoginThrottleOptions.SectionName));
 
     // Second brute-force layer (the per-account login throttle is the first): a per-IP budget for the anonymous
