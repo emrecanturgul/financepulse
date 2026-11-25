@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/tests/">
+    <Project Path="../tests/FinPulse.UnitTests/FinPulse.UnitTests.csproj" />
+  </Folder>
   <Project Path="FinPulse.Api/FinPulse.Api.csproj" />
   <Project Path="FinPulse.Application/FinPulse.Application.csproj" />
   <Project Path="FinPulse.Domain/FinPulse.Domain.csproj" />
