@@ -47,7 +47,10 @@ try
 
     builder.Services.AddApplication();
     var evdsOptions = builder.Configuration.GetSection(EvdsOptions.SectionName).Get<EvdsOptions>() ?? new EvdsOptions();
-    builder.Services.AddInfrastructure(connectionString, jwtOptions, evdsOptions);
+    var ratesOptions = builder.Configuration.GetSection(ExchangeRatesOptions.SectionName).Get<ExchangeRatesOptions>() ?? new ExchangeRatesOptions();
+    // Optional: without it rates are served from PostgreSQL only.
+    var redisConnectionString = builder.Configuration.GetConnectionString("Redis");
+    builder.Services.AddInfrastructure(connectionString, jwtOptions, evdsOptions, ratesOptions, redisConnectionString);
 
     builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         .AddJwtBearer(options =>

@@ -1,0 +1,50 @@
+using FinPulse.Application.Abstractions.ExchangeRates;
+using FinPulse.Domain.ValueObjects;
+
+namespace FinPulse.Application.Features.ExchangeRates;
+
+// Cache-aside read of the latest rate per currency: cache first, then PostgreSQL, then fill the cache.
+public sealed class CurrentExchangeRates(ICurrentRateCache cache, ExchangeRateLookup lookup, TimeProvider timeProvider)
+{
+    private static readonly CurrencyCode[] Currencies = [CurrencyCode.USD, CurrencyCode.EUR];
+
+    public async Task<IReadOnlyList<ExchangeRateResponse>> GetAsync(CancellationToken cancellationToken)
+    {
+        var result = new List<ExchangeRateResponse>(Currencies.Length);
+
+        foreach (var currency in Currencies)
+        {
+            var rate = await cache.GetAsync(currency, cancellationToken);
+
+            if (rate is null)
+            {
+                rate = await LoadFromDatabaseAsync(currency, cancellationToken);
+                if (rate is not null)
+                    await cache.SetAsync(rate, cancellationToken);
+            }
+
+            if (rate is not null)
+                result.Add(rate);
+        }
+
+        return result;
+    }
+
+    // Called after a successful import: the database is the truth, so the cache is overwritten from it.
+    public async Task RefreshCacheAsync(CancellationToken cancellationToken)
+    {
+        foreach (var currency in Currencies)
+        {
+            var rate = await LoadFromDatabaseAsync(currency, cancellationToken);
+            if (rate is not null)
+                await cache.SetAsync(rate, cancellationToken);
+        }
+    }
+
+    private async Task<ExchangeRateResponse?> LoadFromDatabaseAsync(CurrencyCode currency, CancellationToken cancellationToken)
+    {
+        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var rate = await lookup.FindOnOrBeforeAsync(currency, today, cancellationToken);
+        return rate is null ? null : ExchangeRateResponse.From(rate);
+    }
+}
