@@ -47,13 +47,16 @@ public sealed class User
 
         Id = Guid.CreateVersion7();
         CompanyId = companyId;
-        // Normalized so the unique index treats "Ali@X.com" and "ali@x.com" as the same user.
-        Email = email.Trim().ToLowerInvariant();
+        Email = NormalizeEmail(email);
         PasswordHash = passwordHash;
         FullName = fullName.Trim();
         Role = role;
         CreatedAt = createdAt;
     }
+
+    // Normalized so the unique index treats "Ali@X.com" and "ali@x.com" as the same user.
+    // Public so lookups (login, duplicate check) normalize exactly the same way as storage.
+    public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 
     // Used for password changes and for upgrading old hashes after a successful login (SuccessRehashNeeded).
     public void ChangePasswordHash(string passwordHash)

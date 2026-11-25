@@ -1,6 +1,12 @@
+using System.Text.Json.Serialization;
+using FinPulse.Api.Endpoints;
 using FinPulse.Api.ExceptionHandling;
 using FinPulse.Application;
+using FinPulse.Application.Abstractions.Authentication;
 using FinPulse.Infrastructure;
+using FinPulse.Infrastructure.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 using Serilog;
 
 // Bootstrap logger: the real one is built from configuration later, so startup failures would otherwise go unlogged.
@@ -18,20 +24,50 @@ try
         .ReadFrom.Services(services)
         .Enrich.FromLogContext());
 
-    // Add services to the container.
     // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
     builder.Services.AddOpenApi();
+
+    // Enums travel as names ("Manager"), so the client does not depend on their numeric values.
+    builder.Services.ConfigureHttpJsonOptions(options =>
+        options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
     // Comes from user-secrets in development; fail at startup rather than on the first query.
     var connectionString = builder.Configuration.GetConnectionString("FinPulse")
         ?? throw new InvalidOperationException("Connection string 'FinPulse' is missing. Set it with dotnet user-secrets.");
+    var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
+
     builder.Services.AddApplication();
-    builder.Services.AddInfrastructure(connectionString);
+    builder.Services.AddInfrastructure(connectionString, jwtOptions);
+
+    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+        .AddJwtBearer(options =>
+        {
+            // Keep claim names as issued ("sub", "role") instead of .NET's long legacy claim URIs.
+            options.MapInboundClaims = false;
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidIssuer = jwtOptions.Issuer,
+                ValidAudience = jwtOptions.Audience,
+                IssuerSigningKey = new SymmetricSecurityKey(jwtOptions.GetSigningKeyBytes()),
+                // Accept only what we issue; blocks tokens that claim a different algorithm (e.g. "none").
+                ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+                NameClaimType = FinPulseClaimTypes.Email,
+                RoleClaimType = FinPulseClaimTypes.Role,
+                // The default 5 minutes would stretch a 15-minute token to 20.
+                ClockSkew = TimeSpan.FromSeconds(30),
+            };
+        });
+    builder.Services.AddAuthorization();
 
     // Every error response uses the same RFC 9457 shape (with traceId), so the client parses errors one way.
     builder.Services.AddProblemDetails();
-    // Handlers are tried in registration order; the catch-all must stay last or it would swallow validation errors.
+    // By default only Development throws for unreadable bodies; Production would answer 400 with an empty body.
+    // Throwing everywhere lets BadHttpRequestExceptionHandler give the same answer in every environment.
+    builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
+    // Handlers are tried in registration order; the catch-all must stay last or it would swallow the specific ones.
     builder.Services.AddExceptionHandler<ValidationExceptionHandler>();
+    builder.Services.AddExceptionHandler<AppExceptionHandler>();
+    builder.Services.AddExceptionHandler<BadHttpRequestExceptionHandler>();
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
     var app = builder.Build();
@@ -42,7 +78,6 @@ try
     // Catches exceptions thrown by every middleware and endpoint registered after it.
     app.UseExceptionHandler();
 
-    // Configure the HTTP request pipeline.
     if (app.Environment.IsDevelopment())
     {
         app.MapOpenApi();
@@ -50,24 +85,11 @@ try
 
     app.UseHttpsRedirection();
 
-    var summaries = new[]
-    {
-        "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-    };
+    // Authentication reads the token and sets the user; authorization then decides if that user may continue.
+    app.UseAuthentication();
+    app.UseAuthorization();
 
-    app.MapGet("/weatherforecast", () =>
-    {
-        var forecast =  Enumerable.Range(1, 5).Select(index =>
-            new WeatherForecast
-            (
-                DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-                Random.Shared.Next(-20, 55),
-                summaries[Random.Shared.Next(summaries.Length)]
-            ))
-            .ToArray();
-        return forecast;
-    })
-    .WithName("GetWeatherForecast");
+    app.MapAuthEndpoints();
 
     app.Run();
 }
@@ -80,9 +102,4 @@ finally
 {
     // Sinks buffer writes; without a flush the last lines (often the crash reason) are lost.
     Log.CloseAndFlush();
-}
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
 }
