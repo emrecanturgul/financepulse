@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using FinPulse.Api.Authorization;
 using FinPulse.Api.Endpoints;
 using FinPulse.Api.ExceptionHandling;
+using FinPulse.Api.OpenApi;
 using FinPulse.Application;
 using FinPulse.Application.Abstractions.Authentication;
 using FinPulse.Domain.Enums;
@@ -11,6 +12,7 @@ using FinPulse.Infrastructure.ExchangeRates;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
+using Scalar.AspNetCore;
 using Serilog;
 
 // Bootstrap logger: the real one is built from configuration later, so startup failures would otherwise go unlogged.
@@ -28,8 +30,11 @@ try
         .ReadFrom.Services(services)
         .Enrich.FromLogContext());
 
-    // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-    builder.Services.AddOpenApi();
+    builder.Services.AddOpenApi(options =>
+    {
+        options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+        options.AddOperationTransformer<BearerSecurityRequirementTransformer>();
+    });
 
     // Enums travel as names ("Manager"), so the client does not depend on their numeric values.
     builder.Services.ConfigureHttpJsonOptions(options =>
@@ -93,6 +98,11 @@ try
     {
         // The API description is public in development; the fallback policy would otherwise hide it.
         app.MapOpenApi().AllowAnonymous();
+        // Interactive API docs at /scalar: paste the access token from /api/auth/login into the Bearer field.
+        app.MapScalarApiReference(options => options
+            .WithTitle("FinPulse API")
+            .AddPreferredSecuritySchemes(BearerSecuritySchemeTransformer.SchemeName))
+            .AllowAnonymous();
     }
 
     app.UseHttpsRedirection();
