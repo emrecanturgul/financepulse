@@ -29,6 +29,7 @@ public static class DependencyInjection
         // Scoped like the DbContext it writes to.
         services.AddScoped<SessionIssuer>();
         services.AddScoped<ExchangeRateLookup>();
+        services.AddScoped<CurrentExchangeRates>();
 
         // Validators are internal like handlers, so scanning must include internal types.
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, ServiceLifetime.Scoped, includeInternalTypes: true);

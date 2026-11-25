@@ -17,6 +17,7 @@ internal sealed class AppExceptionHandler(IProblemDetailsService problemDetailsS
             ConflictException => (StatusCodes.Status409Conflict, "İşlem mevcut verilerle çakışıyor."),
             UnauthorizedException => (StatusCodes.Status401Unauthorized, "Kimlik doğrulanamadı."),
             ExternalServiceException => (StatusCodes.Status502BadGateway, "Dış servis yanıt vermedi."),
+            TooManyRequestsException => (StatusCodes.Status429TooManyRequests, "Çok fazla istek."),
             // A new AppException type without a mapping is a programming mistake; let the catch-all report it.
             _ => (0, ""),
         };
@@ -25,6 +26,10 @@ internal sealed class AppExceptionHandler(IProblemDetailsService problemDetailsS
             return false;
 
         httpContext.Response.StatusCode = status;
+
+        // Tells well-behaved clients exactly when to try again (RFC 9110).
+        if (appException is TooManyRequestsException tooMany)
+            httpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(tooMany.RetryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {

@@ -22,8 +22,14 @@ export const routes: Routes = [
     loadComponent: () => import('./features/layout/shell').then((m) => m.Shell),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'ozet' },
-      placeholder('Özet', 'ozet'),
-      placeholder('Kurlar', 'kurlar'),
+      {
+        path: 'ozet',
+        loadComponent: () => import('./features/summary/summary-page').then((m) => m.SummaryPage),
+      },
+      {
+        path: 'kurlar',
+        loadComponent: () => import('./features/rates/rates-page').then((m) => m.RatesPage),
+      },
       placeholder('Döviz Pozisyonu', 'doviz-pozisyonu'),
       placeholder('Nakit Takvimi', 'nakit-takvimi'),
       placeholder('Bütçe', 'butce'),

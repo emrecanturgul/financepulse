@@ -1,5 +1,6 @@
 using FinPulse.Api.Authorization;
 using FinPulse.Application.Abstractions.Messaging;
+using FinPulse.Application.Features.ExchangeRates.GetCurrentExchangeRates;
 using FinPulse.Application.Features.ExchangeRates.GetExchangeRates;
 using FinPulse.Application.Features.ExchangeRates.GetRateOnOrBefore;
 using FinPulse.Application.Features.ExchangeRates.ImportExchangeRates;
@@ -12,6 +13,10 @@ internal static class ExchangeRateEndpoints
     {
         // Rates are shared reference data: any signed-in user reads them (fallback policy).
         var group = app.MapGroup("/api/exchange-rates").WithTags("ExchangeRates");
+
+        // Latest USD and EUR rate for the dashboard cards (served from Redis when available).
+        group.MapGet("/current", async (IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            TypedResults.Ok(await dispatcher.Send(new GetCurrentExchangeRatesQuery(), cancellationToken)));
 
         group.MapGet("/", async ([AsParameters] GetExchangeRatesQuery query, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             TypedResults.Ok(await dispatcher.Send(query, cancellationToken)));

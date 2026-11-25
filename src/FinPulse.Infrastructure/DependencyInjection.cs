@@ -2,11 +2,13 @@ using FinPulse.Application.Abstractions;
 using FinPulse.Application.Abstractions.Authentication;
 using FinPulse.Application.Abstractions.ExchangeRates;
 using FinPulse.Infrastructure.Authentication;
+using FinPulse.Infrastructure.Caching;
 using FinPulse.Infrastructure.ExchangeRates;
 using FinPulse.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using StackExchange.Redis;
 
 namespace FinPulse.Infrastructure;
 
@@ -17,7 +19,9 @@ public static class DependencyInjection
         this IServiceCollection services,
         string connectionString,
         JwtOptions jwtOptions,
-        EvdsOptions? evdsOptions = null)
+        EvdsOptions? evdsOptions = null,
+        ExchangeRatesOptions? ratesOptions = null,
+        string? redisConnectionString = null)
     {
         jwtOptions.Validate();
 
@@ -34,13 +38,32 @@ public static class DependencyInjection
         services.AddSingleton(jwtOptions);
         services.AddSingleton<ITokenProvider, JwtTokenProvider>();
 
-        AddEvds(services, evdsOptions ?? new EvdsOptions());
+        ratesOptions ??= new ExchangeRatesOptions();
+        ratesOptions.Validate();
+        services.AddSingleton(ratesOptions);
+
+        AddExchangeRateSource(services, evdsOptions ?? new EvdsOptions(), ratesOptions);
+        AddCurrentRateCache(services, redisConnectionString);
+
+        if (ratesOptions.BackgroundRefreshEnabled)
+            services.AddHostedService<ExchangeRateRefreshService>();
+
+        // Options are bound by the host (Security:LoginThrottle); defaults apply when the section is missing.
+        services.AddMemoryCache();
+        services.AddSingleton<ILoginThrottle, MemoryLoginThrottle>();
+
 
         return services;
     }
 
-    private static void AddEvds(IServiceCollection services, EvdsOptions options)
+    private static void AddExchangeRateSource(IServiceCollection services, EvdsOptions options, ExchangeRatesOptions ratesOptions)
     {
+        if (ratesOptions.Source == ExchangeRateSourceKind.Simulated)
+        {
+            services.AddSingleton<IExchangeRateSource, SimulatedExchangeRateSource>();
+            return;
+        }
+
         services.AddSingleton(options);
 
         services.AddHttpClient<IExchangeRateSource, EvdsExchangeRateSource>(client => client.BaseAddress = new Uri(options.BaseUrl))
@@ -55,5 +78,26 @@ public static class DependencyInjection
                 // Validation requires the sampling window to be at least twice the attempt timeout.
                 resilience.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
             });
+    }
+
+    private static void AddCurrentRateCache(IServiceCollection services, string? redisConnectionString)
+    {
+        if (string.IsNullOrWhiteSpace(redisConnectionString))
+        {
+            services.AddSingleton<ICurrentRateCache, NoCurrentRateCache>();
+            return;
+        }
+
+        services.AddStackExchangeRedisCache(options =>
+        {
+            var configuration = ConfigurationOptions.Parse(redisConnectionString);
+            // Do not fail startup when Redis is down, and give up quickly so requests fall back to PostgreSQL.
+            configuration.AbortOnConnectFail = false;
+            configuration.ConnectTimeout = 2000;
+            configuration.SyncTimeout = 1000;
+            configuration.AsyncTimeout = 1000;
+            options.ConfigurationOptions = configuration;
+        });
+        services.AddSingleton<ICurrentRateCache, RedisCurrentRateCache>();
     }
 }

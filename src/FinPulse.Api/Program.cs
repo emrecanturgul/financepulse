@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using FinPulse.Api.Authorization;
 using FinPulse.Api.Endpoints;
 using FinPulse.Api.ExceptionHandling;
@@ -11,6 +13,8 @@ using FinPulse.Infrastructure.Authentication;
 using FinPulse.Infrastructure.ExchangeRates;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 using Serilog;
@@ -47,13 +51,54 @@ try
 
     builder.Services.AddApplication();
     var evdsOptions = builder.Configuration.GetSection(EvdsOptions.SectionName).Get<EvdsOptions>() ?? new EvdsOptions();
-    builder.Services.AddInfrastructure(connectionString, jwtOptions, evdsOptions);
+    var ratesOptions = builder.Configuration.GetSection(ExchangeRatesOptions.SectionName).Get<ExchangeRatesOptions>() ?? new ExchangeRatesOptions();
+    // Optional: without it rates are served from PostgreSQL only.
+    var redisConnectionString = builder.Configuration.GetConnectionString("Redis");
+    builder.Services.AddInfrastructure(connectionString, jwtOptions, evdsOptions, ratesOptions, redisConnectionString);
+    builder.Services.Configure<LoginThrottleOptions>(builder.Configuration.GetSection(LoginThrottleOptions.SectionName));
+
+    // Second brute-force layer (the per-account login throttle is the first): a per-IP budget for the anonymous
+    // auth endpoints, which also caps how much PBKDF2 work (~90 ms per call) one client can make us do.
+    var authRateLimit = builder.Configuration.GetSection("Security:AuthRateLimit");
+    var authPermitLimit = authRateLimit.GetValue("PermitLimit", 20);
+    var authWindow = TimeSpan.FromSeconds(authRateLimit.GetValue("WindowSeconds", 60));
+    builder.Services.AddRateLimiter(options =>
+    {
+        options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        // Behind a reverse proxy this needs forwarded headers, or every client shares the proxy's address (task 156).
+        options.AddPolicy(RateLimitPolicies.Auth, context => RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = authPermitLimit, Window = authWindow, QueueLimit = 0 }));
+        options.OnRejected = async (context, cancellationToken) =>
+        {
+            var http = context.HttpContext;
+            // Path only: the IP address is personal data and the warning alone shows the pattern.
+            http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("FinPulse.RateLimiting")
+                .LogWarning("Rate limit exceeded for {Method} {Path}", http.Request.Method, http.Request.Path);
+
+            if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                http.Response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+
+            await http.RequestServices.GetRequiredService<IProblemDetailsService>().TryWriteAsync(new ProblemDetailsContext
+            {
+                HttpContext = http,
+                ProblemDetails = new ProblemDetails
+                {
+                    Status = StatusCodes.Status429TooManyRequests,
+                    Title = "Çok fazla istek.",
+                    Detail = "Kısa sürede çok fazla istek gönderildi. Lütfen biraz bekleyip tekrar deneyin.",
+                },
+            });
+        };
+    });
 
     builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         .AddJwtBearer(options =>
         {
             // Keep claim names as issued ("sub", "role") instead of .NET's long legacy claim URIs.
             options.MapInboundClaims = false;
+            // "The signature is invalid" in WWW-Authenticate helps a forger more than a client; keep it for debugging only.
+            options.IncludeErrorDetails = builder.Environment.IsDevelopment();
             options.TokenValidationParameters = new TokenValidationParameters
             {
                 ValidIssuer = jwtOptions.Issuer,
@@ -105,7 +150,14 @@ try
             .AllowAnonymous();
     }
 
+    // Browsers then refuse plain HTTP for this host, closing the window before the first redirect. Skipped in development,
+    // where it would stick to localhost for every other project too.
+    if (!app.Environment.IsDevelopment())
+        app.UseHsts();
+
     app.UseHttpsRedirection();
+
+    app.UseRateLimiter();
 
     // Authentication reads the token and sets the user; authorization then decides if that user may continue.
     app.UseAuthentication();
@@ -113,6 +165,7 @@ try
 
     app.MapAuthEndpoints();
     app.MapUserEndpoints();
+    app.MapCompanyEndpoints();
     app.MapExchangeRateEndpoints();
 
     app.Run();
