@@ -49,6 +49,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         builder.UseSetting("ConnectionStrings:FinPulse", _postgres.GetConnectionString());
         builder.UseSetting("Jwt:SigningKey", Convert.ToBase64String(SigningKey));
+        // Every test client shares one TestServer "IP", so the per-IP limit would throttle the suite itself.
+        // The per-account login throttle stays at its real defaults and is what S-1 tests.
+        builder.UseSetting("Security:AuthRateLimit:PermitLimit", "100000");
 
         // Read after Build, so a normal configuration source works; log files go to a per-run temp folder.
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
