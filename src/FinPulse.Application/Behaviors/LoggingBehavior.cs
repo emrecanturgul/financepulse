@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using FinPulse.Application.Abstractions.Messaging;
+using FinPulse.Application.Exceptions;
 using FluentValidation;
 using Microsoft.Extensions.Logging;
 
@@ -29,6 +30,13 @@ internal sealed class LoggingBehavior<TRequest, TResponse>(ILogger<LoggingBehavi
             var fields = exception.Errors.Select(failure => failure.PropertyName).Distinct().ToArray();
             logger.LogWarning("{RequestName} rejected by validation in {ElapsedMs:0.0} ms, fields: {InvalidFields}",
                 requestName, Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds, fields);
+            throw;
+        }
+        catch (AppException exception)
+        {
+            // Expected outcomes (wrong password, duplicate email): worth a warning, not an error alarm.
+            logger.LogWarning("{RequestName} rejected in {ElapsedMs:0.0} ms with {ExceptionType}",
+                requestName, Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds, exception.GetType().Name);
             throw;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

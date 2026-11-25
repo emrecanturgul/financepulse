@@ -1,6 +1,27 @@
-@FinPulse.Api_HostAddress = http://localhost:5282
+@host = http://localhost:5282
 
-GET {{FinPulse.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### Register: creates the company and its first user (Manager)
+# @name register
+POST {{host}}/api/auth/register
+Content-Type: application/json
 
-###
+{
+  "companyName": "Örnek Tekstil A.Ş.",
+  "fullName": "Ayşe Yılmaz",
+  "email": "ayse@ornektekstil.com",
+  "password": "uzun-bir-parola-2026"
+}
+
+### Login
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "ayse@ornektekstil.com",
+  "password": "uzun-bir-parola-2026"
+}
+
+### Current user (uses the token from the login response)
+GET {{host}}/api/auth/me
+Authorization: Bearer {{login.response.body.$.accessToken}}
