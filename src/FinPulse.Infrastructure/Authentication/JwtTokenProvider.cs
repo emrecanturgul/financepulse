@@ -1,3 +1,6 @@
+using System.Buffers.Text;
+using System.Security.Cryptography;
+using System.Text;
 using FinPulse.Application.Abstractions.Authentication;
 using FinPulse.Domain.Entities;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -40,4 +43,17 @@ internal sealed class JwtTokenProvider(JwtOptions options, TimeProvider timeProv
 
         return new AccessToken(_handler.CreateToken(descriptor), expiresAt);
     }
+
+    public NewRefreshToken CreateRefreshToken()
+    {
+        // 32 bytes from the OS CSPRNG = 256 bits: cannot be guessed, so it needs no signature and carries no data.
+        var token = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
+        var expiresAt = timeProvider.GetUtcNow().AddDays(options.RefreshTokenDays);
+
+        return new NewRefreshToken(token, HashRefreshToken(token), expiresAt);
+    }
+
+    // A fast hash is enough here: unlike passwords, a 256-bit random value cannot be brute-forced from its hash.
+    public string HashRefreshToken(string refreshToken) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken)));
 }
