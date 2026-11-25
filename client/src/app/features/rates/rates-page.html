@@ -1,0 +1,58 @@
+<h1>Kurlar</h1>
+<p class="muted">TCMB döviz alış ve satış kurları.</p>
+
+<app-rate-cards />
+
+<section class="history" aria-labelledby="history-title">
+  <div class="toolbar">
+    <h2 id="history-title">Kur geçmişi</h2>
+
+    <div class="group" role="group" aria-label="Para birimi">
+      @for (item of currencies; track item.code) {
+        <button
+          type="button"
+          class="toggle"
+          [class.active]="currency() === item.code"
+          [attr.aria-pressed]="currency() === item.code"
+          (click)="selectCurrency(item.code)"
+        >
+          {{ item.code }}
+        </button>
+      }
+    </div>
+
+    <div class="group" role="group" aria-label="Tarih aralığı">
+      @for (item of ranges; track item.key) {
+        <button
+          type="button"
+          class="toggle"
+          [class.active]="range() === item.key"
+          [attr.aria-pressed]="range() === item.key"
+          (click)="selectRange(item.key)"
+        >
+          {{ item.key }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="chart-box">
+    @switch (state()) {
+      @case ('loading') {
+        <div class="skeleton" role="status" aria-label="Grafik yükleniyor"></div>
+      }
+      @case ('empty') {
+        <p class="state muted">Henüz kur verisi yok</p>
+      }
+      @case ('error') {
+        <div class="state alert" role="alert">
+          <span>Kur geçmişi alınamadı.</span>
+          <button class="btn btn-quiet" type="button" (click)="load()">Tekrar dene</button>
+        </div>
+      }
+      @case ('ready') {
+        <div echarts class="chart" [options]="option()" role="img" [attr.aria-label]="summary()"></div>
+      }
+    }
+  </div>
+</section>

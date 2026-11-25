@@ -28,7 +28,20 @@ public sealed class Company
         // Version 7 GUIDs are time-ordered, so inserts do not fragment the primary key index.
         Id = Guid.CreateVersion7();
         Name = name.Trim();
-        TaxNumber = string.IsNullOrWhiteSpace(taxNumber) ? null : taxNumber.Trim();
+        TaxNumber = NormalizeTaxNumber(taxNumber);
         CreatedAt = createdAt;
     }
+
+    // Base currency and creation time are not editable: every stored TRY amount depends on the first.
+    public void UpdateDetails(string name, string? taxNumber)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Company name is required.", nameof(name));
+
+        Name = name.Trim();
+        TaxNumber = NormalizeTaxNumber(taxNumber);
+    }
+
+    private static string? NormalizeTaxNumber(string? taxNumber) =>
+        string.IsNullOrWhiteSpace(taxNumber) ? null : taxNumber.Trim();
 }
