@@ -48,6 +48,11 @@ public static class DependencyInjection
         if (ratesOptions.BackgroundRefreshEnabled)
             services.AddHostedService<ExchangeRateRefreshService>();
 
+        // Options are bound by the host (Security:LoginThrottle); defaults apply when the section is missing.
+        services.AddMemoryCache();
+        services.AddSingleton<ILoginThrottle, MemoryLoginThrottle>();
+
+
         return services;
     }
 

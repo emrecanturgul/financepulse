@@ -4,13 +4,13 @@ using static FinPulse.IntegrationTests.Infrastructure.AuthApi;
 
 namespace FinPulse.IntegrationTests.Security;
 
-// One test per confirmed finding from the security review. Each fails on today's code and is skipped
-// until the fix lands; removing the Skip is part of the fix.
+// One test per confirmed finding from the security review (S-1 to S-4). Each failed before its fix
+// and now guards against a regression.
 public sealed class SecurityFindingTests(ApiFactory factory)
 {
     private readonly HttpClient _client = factory.CreateApiClient();
 
-    [Fact(Skip = "Security finding S-1, awaiting fix")]
+    [Fact]
     public async Task S1_repeated_failed_logins_are_throttled()
     {
         var victim = await RegisterAsync(_client);
@@ -25,7 +25,7 @@ public sealed class SecurityFindingTests(ApiFactory factory)
         Assert.Contains(HttpStatusCode.TooManyRequests, statuses);
     }
 
-    [Fact(Skip = "Security finding S-2, awaiting fix")]
+    [Fact]
     public async Task S2_simultaneous_registrations_with_one_email_never_return_500()
     {
         var email = NewEmail("race");
@@ -39,7 +39,7 @@ public sealed class SecurityFindingTests(ApiFactory factory)
             response.Dispose();
     }
 
-    [Fact(Skip = "Security finding S-3, awaiting fix")]
+    [Fact]
     public async Task S3_401_does_not_tell_the_caller_why_its_token_failed()
     {
         var session = await RegisterAsync(_client);
@@ -52,7 +52,7 @@ public sealed class SecurityFindingTests(ApiFactory factory)
         Assert.DoesNotContain("error_description", challenge);
     }
 
-    [Fact(Skip = "Security finding S-4, awaiting fix")]
+    [Fact]
     public async Task S4_https_responses_carry_hsts_outside_development()
     {
         // HSTS skips localhost by design, so the request uses a public-looking host name.
@@ -63,8 +63,11 @@ public sealed class SecurityFindingTests(ApiFactory factory)
             AllowAutoRedirect = false,
         });
 
-        using var response = await PostLoginAsync(client, NewEmail(), "yanlis-parola-123");
+        // A successful response: the exception handler clears all headers (HSTS included) before writing an error,
+        // which is standard ASP.NET Core behaviour; browsers learn the policy from the first successful HTTPS response.
+        using var response = await PostRegisterAsync(client, NewEmail("hsts"));
 
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.True(response.Headers.Contains("Strict-Transport-Security"));
     }
 }

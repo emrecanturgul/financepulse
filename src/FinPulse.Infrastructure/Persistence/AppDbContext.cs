@@ -1,8 +1,10 @@
 using FinPulse.Application.Abstractions;
+using FinPulse.Application.Exceptions;
 using FinPulse.Domain.Entities;
 using FinPulse.Domain.Enums;
 using FinPulse.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace FinPulse.Infrastructure.Persistence;
 
@@ -15,6 +17,22 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Transaction> Transactions => Set<Transaction>();
     public DbSet<FxPosition> FxPositions => Set<FxPosition>();
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
+
+    // Check-then-insert in the handlers gives a friendly 409 in the normal case; this catches the race where two
+    // requests pass the check at the same moment and the unique index rejects the second one (otherwise a 500).
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } unique)
+        {
+            throw new ConflictException(unique.ConstraintName == "IX_Users_Email"
+                ? "Bu e-posta adresiyle kayıtlı bir kullanıcı var."
+                : "Bu kayıt zaten mevcut.");
+        }
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
