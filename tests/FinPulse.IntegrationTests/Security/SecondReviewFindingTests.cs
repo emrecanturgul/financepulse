@@ -80,7 +80,7 @@ public sealed class SecondReviewFindingTests(ApiFactory factory) : IAsyncLifetim
         Assert.Contains("Refusing to seed demo data", error);
     }
 
-    [Fact(Skip = "Security finding S-5")]
+    [Fact]
     public async Task S5_seeder_refuses_when_no_environment_is_set()
     {
         // ASP.NET Core treats a missing environment as Production; the seeder treats it as "not production".
@@ -90,7 +90,7 @@ public sealed class SecondReviewFindingTests(ApiFactory factory) : IAsyncLifetim
         Assert.Contains("Refusing to seed demo data", error);
     }
 
-    [Fact(Skip = "Security finding S-6")]
+    [Fact]
     public async Task S6_a_stranger_company_named_like_the_demo_does_not_block_seeding()
     {
         using (var register = await PostRegisterAsync(_client, NewEmail("squatter"), companyName: DemoSeeder.CompanyName))
@@ -107,7 +107,7 @@ public sealed class SecondReviewFindingTests(ApiFactory factory) : IAsyncLifetim
         Assert.True(result.TransactionCount > 0);
     }
 
-    [Theory(Skip = "Security finding S-7")]
+    [Theory]
     [InlineData("١٢٣٤٥٦٧٨٩٠")]   // Arabic-Indic digits
     [InlineData("１２３４５６７８９０")]   // full-width digits, look like a real VKN on screen
     public async Task S7_tax_number_accepts_only_ascii_digits(string taxNumber)

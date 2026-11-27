@@ -90,6 +90,8 @@ public static class DependencyInjection
 
         services.AddStackExchangeRedisCache(options =>
         {
+            // Our own key prefix, so another app on a shared Redis cannot overwrite (or read) FinPulse entries by accident.
+            options.InstanceName = "finpulse:";
             var configuration = ConfigurationOptions.Parse(redisConnectionString);
             // Do not fail startup when Redis is down, and give up quickly so requests fall back to PostgreSQL.
             configuration.AbortOnConnectFail = false;

@@ -124,20 +124,24 @@ public sealed class DemoSeeder(AppDbContext db, IPasswordHasher hasher)
         ];
     }
 
-    // Only ever deletes a company that is clearly demo data: fixed name and every user on @finpulse.local.
+    // Only ever deletes a company that is clearly demo data: it owns the demo e-mails, has the demo name, and every
+    // user is on @finpulse.local. Company names are not unique, so the e-mails (unique) identify it (security finding S-6).
     private async Task EnsureCleanAsync(bool replace, CancellationToken ct)
     {
         var emails = new[] { ManagerEmail, ViewerEmail };
-        var existingCompany = await db.Companies.FirstOrDefaultAsync(c => c.Name == CompanyName, ct);
         var emailOwners = await db.Users.Where(u => emails.Contains(u.Email)).Select(u => u.CompanyId).Distinct().ToListAsync(ct);
 
-        if (existingCompany is null && emailOwners.Count == 0)
+        // A company that merely carries the demo name belongs to someone else and is left alone.
+        if (emailOwners.Count == 0)
             return;
 
         if (!replace)
             throw new InvalidOperationException("Demo data already exists. Run again with --replace to delete and recreate it.");
 
-        if (existingCompany is null || emailOwners.Any(id => id != existingCompany.Id))
+        var existingCompany = emailOwners.Count == 1
+            ? await db.Companies.FirstOrDefaultAsync(c => c.Id == emailOwners[0] && c.Name == CompanyName, ct)
+            : null;
+        if (existingCompany is null)
             throw new InvalidOperationException("The demo e-mail addresses belong to another company; refusing to delete anything.");
 
         var users = await db.Users.Where(u => u.CompanyId == existingCompany.Id).Select(u => u.Email).ToListAsync(ct);
@@ -147,6 +151,11 @@ public sealed class DemoSeeder(AppDbContext db, IPasswordHasher hasher)
         var id = existingCompany.Id;
         await db.Transactions.Where(t => t.CompanyId == id).ExecuteDeleteAsync(ct);
         await db.FxPositions.Where(p => p.CompanyId == id).ExecuteDeleteAsync(ct);
+        // Cash planning rows (#40) reference categories and counterparties with Restrict, so they go first.
+        await db.PlannedCashFlows.Where(p => p.CompanyId == id).ExecuteDeleteAsync(ct);
+        await db.Budgets.Where(b => b.CompanyId == id).ExecuteDeleteAsync(ct);
+        await db.Invoices.Where(i => i.CompanyId == id).ExecuteDeleteAsync(ct);
+        await db.Counterparties.Where(c => c.CompanyId == id).ExecuteDeleteAsync(ct);
         await db.Categories.Where(c => c.CompanyId == id).ExecuteDeleteAsync(ct);
         // Refresh tokens go with their users (cascade).
         await db.Users.Where(u => u.CompanyId == id).ExecuteDeleteAsync(ct);

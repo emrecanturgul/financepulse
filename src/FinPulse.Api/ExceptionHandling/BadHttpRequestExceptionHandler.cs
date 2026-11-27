@@ -31,7 +31,8 @@ internal sealed class BadHttpRequestExceptionHandler(
                 // Framework text would expose internal type names, so the client gets a fixed explanation instead.
                 Detail = badRequest.StatusCode == StatusCodes.Status413PayloadTooLarge
                     ? "İstek gövdesi izin verilen boyutu aşıyor."
-                    : "İstek gövdesi okunamadı. Geçerli bir JSON gönderdiğinizden emin olun.",
+                    // Also raised for bad query values (?type=foo), so the text names both places.
+                    : "İstek okunamadı. Gönderilen JSON gövdesini ya da adres parametrelerinin (ör. tarih, tür) biçimini kontrol edin.",
             },
         });
 

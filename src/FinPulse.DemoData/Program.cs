@@ -15,10 +15,13 @@ var options = ParseArgs(args);
 if (options is null)
     return 1;
 
-var environment = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
-if (string.Equals(environment, "Production", StringComparison.OrdinalIgnoreCase))
+// A missing variable means Production, as in ASP.NET Core; production servers often leave it unset (security finding S-5).
+var environment = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
+    ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+    ?? "Production";
+if (!string.Equals(environment, "Development", StringComparison.OrdinalIgnoreCase))
 {
-    Console.Error.WriteLine("Refusing to seed demo data in a Production environment.");
+    Console.Error.WriteLine($"Refusing to seed demo data outside Development (environment: {environment}).");
     return 1;
 }
 
