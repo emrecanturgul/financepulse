@@ -36,11 +36,24 @@ export const routes: Routes = [
       placeholder('Senaryolar', 'senaryolar'),
       placeholder('Anomaliler', 'anomaliler'),
       placeholder('Sohbet', 'sohbet'),
-      placeholder('İşlemler', 'islemler'),
+      {
+        path: 'islemler',
+        loadComponent: () =>
+          import('./features/transactions/transactions-page').then((m) => m.TransactionsPage),
+      },
       {
         path: 'ayarlar',
         children: [
           placeholder('Ayarlar', ''),
+          {
+            path: 'kategoriler',
+            loadComponent: () =>
+              import('./features/settings/categories-page').then((m) => m.CategoriesPage),
+          },
+          {
+            path: 'sirket',
+            loadComponent: () => import('./features/settings/company-page').then((m) => m.CompanyPage),
+          },
           {
             path: 'kullanicilar',
             canActivate: [managerGuard],

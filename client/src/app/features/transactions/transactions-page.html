@@ -1,0 +1,220 @@
+<div class="head">
+  <div>
+    <h1>İşlemler</h1>
+    <p class="muted">Gelir ve gider kayıtlarınız.</p>
+  </div>
+  @if (auth.isManager() && !showForm()) {
+    <button class="btn" type="button" (click)="openForm()">Yeni işlem</button>
+  }
+</div>
+
+@if (notice(); as text) {
+  <p class="notice" role="status">{{ text }}</p>
+}
+@if (deleteError(); as text) {
+  <p class="alert" role="alert">{{ text }}</p>
+}
+
+@if (showForm() && auth.isManager()) {
+  @if (categoriesLoaded() && categories().length === 0) {
+    <p class="alert" role="alert">
+      İşlem eklemek için önce bir kategori gerekir.
+      <a routerLink="/ayarlar/kategoriler">Kategori ekleyin</a>.
+    </p>
+  }
+  <app-transaction-form [categories]="categories()" (created)="onCreated()" (cancelled)="showForm.set(false)" />
+}
+
+<form class="filters" [formGroup]="filterForm" role="search" aria-label="İşlem filtreleri">
+  <div class="field">
+    <label for="f-from">Başlangıç tarihi</label>
+    <input id="f-from" type="date" formControlName="from" />
+  </div>
+  <div class="field">
+    <label for="f-to">Bitiş tarihi</label>
+    <input id="f-to" type="date" formControlName="to" />
+  </div>
+  <div class="field">
+    <label for="f-category">Kategori</label>
+    <select id="f-category" formControlName="categoryId">
+      <option value="">Tümü</option>
+      @if (incomeCategories().length > 0) {
+        <optgroup [label]="typeLabels.Income">
+          @for (c of incomeCategories(); track c.id) {
+            <option [value]="c.id">{{ c.name }}</option>
+          }
+        </optgroup>
+      }
+      @if (expenseCategories().length > 0) {
+        <optgroup [label]="typeLabels.Expense">
+          @for (c of expenseCategories(); track c.id) {
+            <option [value]="c.id">{{ c.name }}</option>
+          }
+        </optgroup>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-type">Tür</label>
+    <select id="f-type" formControlName="type">
+      <option value="">Tümü</option>
+      <option value="Income">{{ typeLabels.Income }}</option>
+      <option value="Expense">{{ typeLabels.Expense }}</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-currency">Para birimi</label>
+    <select id="f-currency" formControlName="currency">
+      <option value="">Tümü</option>
+      @for (code of currencies; track code) {
+        <option [value]="code">{{ code }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-search">Açıklamada ara</label>
+    <input id="f-search" type="search" formControlName="search" autocomplete="off" />
+  </div>
+  @if (filtered()) {
+    <div class="field clear">
+      <button class="btn btn-quiet" type="button" (click)="clearFilters()">Filtreleri temizle</button>
+    </div>
+  }
+</form>
+@if (rangeInvalid()) {
+  <p class="alert" role="alert">Başlangıç tarihi bitiş tarihinden sonra olamaz.</p>
+}
+
+<section aria-label="İşlem listesi" [attr.aria-busy]="state() === 'loading'">
+  @switch (state()) {
+    @case ('loading') {
+      <p class="state muted" role="status">İşlemler yükleniyor…</p>
+    }
+    @case ('error') {
+      <div class="state alert" role="alert">
+        <span>{{ errorText() }}</span>
+        <button class="btn btn-quiet" type="button" (click)="retry()">Tekrar dene</button>
+      </div>
+    }
+    @case ('empty') {
+      <p class="state muted">
+        @if (filtered()) {
+          Bu filtrelere uyan işlem yok.
+        } @else {
+          Henüz işlem yok.
+        }
+      </p>
+    }
+    @case ('ready') {
+      @if (result(); as page) {
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">
+              İşlemler
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col" [attr.aria-sort]="sortDirection(filters().sort, 'date')">
+                  <button type="button" class="sort" (click)="sortBy('date')">
+                    Tarih
+                    <span aria-hidden="true">{{ sortIcon('date') }}</span>
+                  </button>
+                </th>
+                <th scope="col">Kategori</th>
+                <th scope="col">Tür</th>
+                <th scope="col" class="num" [attr.aria-sort]="sortDirection(filters().sort, 'amount')">
+                  <button type="button" class="sort" (click)="sortBy('amount')">
+                    Tutar
+                    <span aria-hidden="true">{{ sortIcon('amount') }}</span>
+                  </button>
+                </th>
+                <th scope="col" class="num">TL karşılığı</th>
+                <th scope="col">Açıklama</th>
+                @if (auth.isManager()) {
+                  <th scope="col"><span class="sr-only">İşlemler</span></th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of page.items; track item.id) {
+                <tr>
+                  <td>{{ formatShortDate(item.date) }}</td>
+                  <td>{{ item.categoryName }}</td>
+                  <td>
+                    <span class="badge" [class.income]="item.type === 'Income'" [class.expense]="item.type === 'Expense'">
+                      {{ typeLabels[item.type] }}
+                    </span>
+                  </td>
+                  <td class="num">{{ formatMoney(item.amount, item.currency) }}</td>
+                  <td class="num">
+                    {{ formatMoney(item.amountTry, 'TRY') }}
+                    @if (item.exchangeRateUsed !== null) {
+                      <small class="muted rate">Kur: {{ formatRate(item.exchangeRateUsed) }}</small>
+                    }
+                  </td>
+                  <td class="desc">{{ item.description }}</td>
+                  @if (auth.isManager()) {
+                    <td class="row-actions">
+                      @if (confirmingId() === item.id) {
+                        <span class="confirm" role="group" [attr.aria-label]="'Silme onayı'">
+                          <span>Silinsin mi?</span>
+                          <button
+                            type="button"
+                            class="btn btn-danger"
+                            [disabled]="deletingId() === item.id"
+                            (click)="confirmDelete(item)"
+                          >
+                            {{ deletingId() === item.id ? 'Siliniyor…' : 'Evet, sil' }}
+                          </button>
+                          <button type="button" class="btn btn-quiet" (click)="cancelDelete()">Vazgeç</button>
+                        </span>
+                      } @else {
+                        <button
+                          type="button"
+                          class="btn btn-quiet"
+                          [attr.aria-label]="'Sil: ' + item.categoryName + ' ' + formatShortDate(item.date)"
+                          (click)="askDelete(item.id)"
+                        >
+                          Sil
+                        </button>
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+
+  @if (result(); as page) {
+    <nav class="pager" aria-label="Sayfalama">
+      <span class="count" aria-live="polite">
+        {{ formatCount(range().first) }}–{{ formatCount(range().last) }} / {{ formatCount(page.totalCount) }} işlem
+      </span>
+      <span class="spacer"></span>
+      <label class="size">
+        Sayfa başına
+        <select [value]="filters().pageSize" (change)="changePageSize($event)">
+          @for (size of pageSizes; track size) {
+            <option [value]="size" [selected]="size === filters().pageSize">{{ size }}</option>
+          }
+        </select>
+      </label>
+      <button type="button" class="btn btn-quiet" [disabled]="filters().page <= 1" (click)="goToPage(filters().page - 1)">
+        Önceki
+      </button>
+      <span>Sayfa {{ formatCount(filters().page) }} / {{ formatCount(pages()) }}</span>
+      <button
+        type="button"
+        class="btn btn-quiet"
+        [disabled]="filters().page >= pages()"
+        (click)="goToPage(filters().page + 1)"
+      >
+        Sonraki
+      </button>
+    </nav>
+  }
+</section>

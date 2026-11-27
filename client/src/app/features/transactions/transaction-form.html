@@ -1,0 +1,64 @@
+<form class="panel" [formGroup]="form" (ngSubmit)="submit()" novalidate aria-labelledby="new-tx-title">
+  <h2 id="new-tx-title">Yeni işlem</h2>
+
+  @if (message(); as text) {
+    <p class="alert" role="alert">{{ text }}</p>
+  }
+
+  <div class="grid">
+    <div class="field">
+      <label for="tx-category">Kategori</label>
+      <select id="tx-category" formControlName="categoryId">
+        <option value="" disabled>Seçin</option>
+        @if (incomeCategories().length > 0) {
+          <optgroup [label]="typeLabels.Income">
+            @for (c of incomeCategories(); track c.id) {
+              <option [value]="c.id">{{ c.name }}</option>
+            }
+          </optgroup>
+        }
+        @if (expenseCategories().length > 0) {
+          <optgroup [label]="typeLabels.Expense">
+            @for (c of expenseCategories(); track c.id) {
+              <option [value]="c.id">{{ c.name }}</option>
+            }
+          </optgroup>
+        }
+      </select>
+      <app-field-error [control]="form.controls.categoryId" />
+    </div>
+
+    <div class="field">
+      <label for="tx-date">Tarih</label>
+      <input id="tx-date" type="date" formControlName="date" [max]="today" />
+      <app-field-error [control]="form.controls.date" />
+    </div>
+
+    <div class="field">
+      <label for="tx-amount">Tutar</label>
+      <input id="tx-amount" type="number" step="0.01" min="0.01" inputmode="decimal" formControlName="amount" />
+      <app-field-error [control]="form.controls.amount" />
+    </div>
+
+    <div class="field">
+      <label for="tx-currency">Para birimi</label>
+      <select id="tx-currency" formControlName="currency">
+        @for (code of currencies; track code) {
+          <option [value]="code">{{ code }}</option>
+        }
+      </select>
+      <app-field-error [control]="form.controls.currency" />
+    </div>
+
+    <div class="field wide">
+      <label for="tx-description">Açıklama (isteğe bağlı)</label>
+      <input id="tx-description" type="text" formControlName="description" autocomplete="off" />
+      <app-field-error [control]="form.controls.description" />
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn" type="submit" [disabled]="busy()">{{ busy() ? 'Kaydediliyor…' : 'Kaydet' }}</button>
+    <button class="btn btn-quiet" type="button" (click)="cancelled.emit()">Vazgeç</button>
+  </div>
+</form>
