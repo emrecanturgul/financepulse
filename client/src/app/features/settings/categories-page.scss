@@ -1,0 +1,81 @@
+.wide {
+  max-width: 40rem;
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 1rem;
+  max-width: 40rem;
+  margin: 1rem 0;
+  padding: 1rem 1rem 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+
+  .field:first-child {
+    flex: 1 1 14rem;
+  }
+}
+
+.group {
+  max-width: 40rem;
+  margin-top: 1.25rem;
+
+  h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.1rem;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.6rem;
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.6rem 0.9rem;
+
+    & + li {
+      border-top: 1px solid var(--border);
+    }
+  }
+}
+
+.actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rename {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 0.5rem;
+  width: 100%;
+
+  .field {
+    flex: 1 1 12rem;
+  }
+
+  .btn {
+    margin-bottom: 1rem;
+  }
+}

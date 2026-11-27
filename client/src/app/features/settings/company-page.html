@@ -1,0 +1,47 @@
+<h1>Şirket bilgileri</h1>
+<p class="muted">Şirketinizin adı ve vergi numarası.</p>
+
+@switch (state()) {
+  @case ('loading') {
+    <p class="muted" role="status">Şirket bilgileri yükleniyor…</p>
+  }
+  @case ('error') {
+    <div class="alert" role="alert">
+      <span>Şirket bilgileri şu anda alınamadı.</span>
+      <button class="btn btn-quiet" type="button" (click)="load()">Tekrar dene</button>
+    </div>
+  }
+  @case ('ready') {
+    <form class="card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      @if (message(); as text) {
+        <p class="alert" role="alert">{{ text }}</p>
+      }
+      @if (success(); as text) {
+        <p class="notice" role="status">{{ text }}</p>
+      }
+      @if (!auth.isManager()) {
+        <p class="muted">Bu bilgileri yalnızca yönetici değiştirebilir.</p>
+      }
+
+      <div class="field">
+        <label for="company-name">Şirket adı</label>
+        <input id="company-name" type="text" formControlName="name" autocomplete="organization" />
+        <app-field-error [control]="form.controls.name" />
+      </div>
+
+      <div class="field">
+        <label for="company-tax">Vergi numarası (isteğe bağlı)</label>
+        <input id="company-tax" type="text" inputmode="numeric" formControlName="taxNumber" autocomplete="off" />
+        <app-field-error [control]="form.controls.taxNumber" />
+      </div>
+
+      @if (company(); as c) {
+        <p class="muted">Ana para birimi: {{ c.baseCurrency }} · Kayıt tarihi: {{ createdAtText(c.createdAt) }}</p>
+      }
+
+      @if (auth.isManager()) {
+        <button class="btn" type="submit" [disabled]="busy()">{{ busy() ? 'Kaydediliyor…' : 'Kaydet' }}</button>
+      }
+    </form>
+  }
+}
