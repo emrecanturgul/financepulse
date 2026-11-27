@@ -1,0 +1,147 @@
+<h1>Özet</h1>
+<p class="muted">Şirketinizin son durumu, tek bakışta.</p>
+
+@if (isEmpty()) {
+  <section class="empty" aria-label="Henüz işlem yok">
+    <h2>Henüz işlem kaydınız yok</h2>
+    <p>Gelir ve giderlerinizi girdiğinizde bu sayfada aylık durumunuzu göreceksiniz.</p>
+    <a class="btn" routerLink="/islemler">İşlem ekle</a>
+  </section>
+} @else {
+  <section aria-label="Bu ayın durumu" [attr.aria-busy]="summary().status === 'loading'">
+    @switch (summary().status) {
+      @case ('loading') {
+        <div class="grid" aria-label="Özet yükleniyor">
+          @for (n of [1, 2, 3, 4]; track n) {
+            <div class="card-box skeleton" aria-hidden="true"></div>
+          }
+        </div>
+      }
+      @case ('error') {
+        <div class="state alert" role="alert">
+          <span>Gelir ve gider özeti şu anda alınamadı.</span>
+          <button class="btn btn-quiet" type="button" (click)="loadSummary()">Tekrar dene</button>
+        </div>
+      }
+      @case ('ready') {
+        @if (report(); as r) {
+          <div class="grid">
+            @for (kpi of kpis(); track kpi.label) {
+              <article class="card-box">
+                <h2>{{ kpi.label }}</h2>
+                <p class="value">{{ formatTry(kpi.value) }}</p>
+                <p [class]="'note ' + kpi.tone">
+                  @if (kpi.arrow) {
+                    <span aria-hidden="true">{{ kpi.arrow }}</span>
+                  }
+                  {{ kpi.note }}
+                </p>
+              </article>
+            }
+            <article class="card-box">
+              <h2>Son 12 ay net</h2>
+              <p class="value">{{ formatTry(r.totals.net) }}</p>
+              <p class="note neutral">Gelir {{ formatTry(r.totals.income) }}, gider {{ formatTry(r.totals.expense) }}</p>
+            </article>
+          </div>
+          <p class="hint muted">Bu ay, bugüne kadar olan tutarları gösterir.</p>
+        }
+      }
+    }
+  </section>
+
+  <section class="panel" aria-labelledby="chart-title">
+    <h2 id="chart-title">Gelir ve gider, son 12 ay</h2>
+    @switch (summary().status) {
+      @case ('loading') {
+        <div class="skeleton chart" role="status" aria-label="Grafik yükleniyor"></div>
+      }
+      @case ('error') {
+        <div class="state alert" role="alert">
+          <span>Grafik alınamadı.</span>
+          <button class="btn btn-quiet" type="button" (click)="loadSummary()">Tekrar dene</button>
+        </div>
+      }
+      @case ('ready') {
+        <div echarts class="chart" [options]="chartOption()" role="img" [attr.aria-label]="chartLabel()"></div>
+      }
+    }
+  </section>
+
+  <section class="panel" aria-labelledby="breakdown-title">
+    <h2 id="breakdown-title">Giderleriniz nereye gidiyor?</h2>
+    @switch (breakdown().status) {
+      @case ('loading') {
+        <div class="skeleton list-skeleton" role="status" aria-label="Gider dağılımı yükleniyor"></div>
+      }
+      @case ('error') {
+        <div class="state alert" role="alert">
+          <span>Gider dağılımı alınamadı.</span>
+          <button class="btn btn-quiet" type="button" (click)="loadBreakdown()">Tekrar dene</button>
+        </div>
+      }
+      @case ('ready') {
+        @if (rows().length === 0) {
+          <p class="muted">Son 12 ayda gider kaydı yok.</p>
+        } @else {
+          <ul class="breakdown">
+            @for (row of rows(); track row.key) {
+              <li>
+                <div class="line">
+                  <span class="name">{{ row.name }}</span>
+                  <span class="amount">{{ formatTry(row.amount) }} <span class="muted">({{ formatShare(row.share) }})</span></span>
+                </div>
+                <div class="bar" aria-hidden="true">
+                  <span [class.other]="row.isOther" [style.width.%]="row.share * 100"></span>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      }
+    }
+  </section>
+}
+
+<section class="panel" aria-labelledby="fx-title">
+  <h2 id="fx-title">Döviz durumunuz</h2>
+  @switch (fx().status) {
+    @case ('loading') {
+      <div class="skeleton list-skeleton" role="status" aria-label="Döviz durumu yükleniyor"></div>
+    }
+    @case ('error') {
+      <div class="state alert" role="alert">
+        <span>Döviz durumu şu anda alınamadı.</span>
+        <button class="btn btn-quiet" type="button" (click)="loadFx()">Tekrar dene</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (fxView(); as view) {
+        @if (!view.hasPositions) {
+          <p class="muted">Kayıtlı döviz borcu veya alacağı yok.</p>
+        } @else {
+          <p class="value">
+            @if (view.total === null) {
+              Kur yok
+            } @else {
+              {{ formatTry(view.total) }}
+            }
+          </p>
+          @if (view.net) {
+            <p class="note neutral">{{ netText[view.net] }} (borç ve alacaklar TL karşılığıyla)</p>
+          }
+          <p>{{ view.sentence }} <span class="muted">Bu yalnızca kaba bir tahmindir.</span></p>
+          @if (view.unvalued > 0) {
+            <p class="muted">{{ view.unvalued }} kayıt için kur bulunamadığından hesaba katılmadı.</p>
+          }
+        }
+        <p><a routerLink="/doviz-pozisyonu">Döviz pozisyonlarını gör</a></p>
+      }
+    }
+  }
+</section>
+
+<section class="rates" aria-label="Güncel kurlar">
+  <app-rate-cards [compact]="true" />
+  <p><a routerLink="/kurlar">Kur geçmişini gör</a></p>
+</section>
