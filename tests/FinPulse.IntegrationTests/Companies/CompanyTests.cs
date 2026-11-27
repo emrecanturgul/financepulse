@@ -112,4 +112,20 @@ public sealed class CompanyTests(ApiFactory factory)
         using var after = await GetCompanyAsync(victim.AccessToken);
         Assert.Equal(victimName, (await ReadJsonAsync(after)).GetProperty("name").GetString());
     }
+
+    [Fact]
+    public async Task Base_currency_and_creation_time_in_the_body_are_ignored()
+    {
+        var manager = await RegisterAsync(_client);
+        using var before = await GetCompanyAsync(manager.AccessToken);
+        var createdAt = (await ReadJsonAsync(before)).GetProperty("createdAt").GetDateTimeOffset();
+
+        using var update = await PutCompanyAsync(manager.AccessToken,
+            new { name = "Kur Değiştirme Denemesi", baseCurrency = "USD", createdAt = "2000-01-01T00:00:00Z" });
+
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        var company = await ReadJsonAsync(update);
+        Assert.Equal("TRY", company.GetProperty("baseCurrency").GetString());
+        Assert.Equal(createdAt, company.GetProperty("createdAt").GetDateTimeOffset());
+    }
 }
