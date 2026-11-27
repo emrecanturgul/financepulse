@@ -14,6 +14,10 @@ public interface IAppDbContext
     DbSet<Transaction> Transactions { get; }
     DbSet<FxPosition> FxPositions { get; }
     DbSet<ExchangeRate> ExchangeRates { get; }
+    DbSet<PlannedCashFlow> PlannedCashFlows { get; }
+    DbSet<Budget> Budgets { get; }
+    DbSet<Counterparty> Counterparties { get; }
+    DbSet<Invoice> Invoices { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
