@@ -30,7 +30,10 @@ export const routes: Routes = [
         path: 'kurlar',
         loadComponent: () => import('./features/rates/rates-page').then((m) => m.RatesPage),
       },
-      placeholder('Döviz Pozisyonu', 'doviz-pozisyonu'),
+      {
+        path: 'doviz-pozisyonu',
+        loadComponent: () => import('./features/fx-position/fx-position-page').then((m) => m.FxPositionPage),
+      },
       placeholder('Nakit Takvimi', 'nakit-takvimi'),
       placeholder('Bütçe', 'butce'),
       placeholder('Senaryolar', 'senaryolar'),

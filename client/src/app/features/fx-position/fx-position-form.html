@@ -1,0 +1,51 @@
+<form class="panel" [formGroup]="form" (ngSubmit)="submit()" novalidate aria-labelledby="new-fx-title">
+  <h2 id="new-fx-title">Yeni döviz kaydı</h2>
+
+  @if (message(); as text) {
+    <p class="alert" role="alert">{{ text }}</p>
+  }
+
+  <div class="grid">
+    <div class="field">
+      <label for="fx-kind">Tür</label>
+      <select id="fx-kind" formControlName="kind">
+        <option value="Liability">{{ kindLabels.Liability }} (ödeyeceğiniz)</option>
+        <option value="Asset">{{ kindLabels.Asset }} (tahsil edeceğiniz)</option>
+      </select>
+      <app-field-error [control]="form.controls.kind" />
+    </div>
+
+    <div class="field">
+      <label for="fx-amount">Tutar</label>
+      <input id="fx-amount" type="number" step="0.01" min="0.01" inputmode="decimal" formControlName="amount" />
+      <app-field-error [control]="form.controls.amount" />
+    </div>
+
+    <div class="field">
+      <label for="fx-currency">Para birimi</label>
+      <select id="fx-currency" formControlName="currency">
+        @for (code of currencies; track code) {
+          <option [value]="code">{{ code }}</option>
+        }
+      </select>
+      <app-field-error [control]="form.controls.currency" />
+    </div>
+
+    <div class="field">
+      <label for="fx-due">Vade tarihi (isteğe bağlı)</label>
+      <input id="fx-due" type="date" formControlName="dueDate" />
+      <app-field-error [control]="form.controls.dueDate" />
+    </div>
+
+    <div class="field wide">
+      <label for="fx-counterparty">Karşı taraf (isteğe bağlı)</label>
+      <input id="fx-counterparty" type="text" formControlName="counterparty" autocomplete="off" />
+      <app-field-error [control]="form.controls.counterparty" />
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn" type="submit" [disabled]="busy()">{{ busy() ? 'Kaydediliyor…' : 'Kaydet' }}</button>
+    <button class="btn btn-quiet" type="button" (click)="cancelled.emit()">Vazgeç</button>
+  </div>
+</form>
