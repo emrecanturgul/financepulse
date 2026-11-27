@@ -170,6 +170,7 @@ try
     app.MapTransactionEndpoints();
     app.MapExchangeRateEndpoints();
     app.MapFxPositionEndpoints();
+    app.MapReportEndpoints();
 
     app.Run();
 }
