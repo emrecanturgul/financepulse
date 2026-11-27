@@ -1,0 +1,192 @@
+<div class="head">
+  <div>
+    <h1>Döviz Pozisyonu</h1>
+    <p class="muted">Döviz cinsinden borçlarınız ve alacaklarınız, güncel kurla TL karşılığıyla.</p>
+  </div>
+  @if (auth.isManager() && !showForm()) {
+    <button class="btn" type="button" (click)="openForm()">Yeni kayıt</button>
+  }
+</div>
+
+@if (notice(); as text) {
+  <p class="notice" role="status">{{ text }}</p>
+}
+@if (deleteError(); as text) {
+  <p class="alert" role="alert">{{ text }}</p>
+}
+
+@if (showForm() && auth.isManager()) {
+  <app-fx-position-form (created)="onCreated()" (cancelled)="showForm.set(false)" />
+}
+
+<section aria-label="Para birimi özetleri" [attr.aria-busy]="summary().status === 'loading'">
+  @switch (summary().status) {
+    @case ('loading') {
+      <div class="grid" aria-label="Özet yükleniyor">
+        @for (n of [1, 2, 3]; track n) {
+          <div class="box skeleton" aria-hidden="true"></div>
+        }
+      </div>
+    }
+    @case ('error') {
+      <div class="state alert" role="alert">
+        <span>Döviz özeti şu anda alınamadı.</span>
+        <button class="btn btn-quiet" type="button" (click)="loadSummary()">Tekrar dene</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (summary(); as s) {
+        @if (s.status === 'ready') {
+          <div class="grid">
+            <article class="box total">
+              <h2>Toplam net</h2>
+              <p class="value">{{ tryValueText(s.data.totalNetTry) }}</p>
+              <p class="muted note">Eksi tutar, borcunuzun alacağınızdan fazla olduğunu gösterir.</p>
+            </article>
+            @for (c of s.data.byCurrency; track c.currency) {
+              <article class="box">
+                <h2>{{ c.currency }}</h2>
+                <dl>
+                  <div>
+                    <dt>Borç</dt>
+                    <dd>{{ formatMoney(c.liabilities, c.currency) }}</dd>
+                  </div>
+                  <div>
+                    <dt>Alacak</dt>
+                    <dd>{{ formatMoney(c.assets, c.currency) }}</dd>
+                  </div>
+                  <div>
+                    <dt>Net</dt>
+                    <dd>{{ formatSigned(c.net, c.currency) }}</dd>
+                  </div>
+                  <div>
+                    <dt>Net TL karşılığı</dt>
+                    <dd class="strong">{{ tryValueText(c.netTry) }}</dd>
+                  </div>
+                </dl>
+                <p class="muted note">
+                  @if (c.rateDate) {
+                    Kur tarihi: {{ formatShortDate(c.rateDate) }}
+                  } @else {
+                    Kur yok
+                  }
+                </p>
+              </article>
+            }
+          </div>
+        }
+      }
+    }
+  }
+</section>
+
+<section class="list" aria-labelledby="list-title" [attr.aria-busy]="positions().status === 'loading'">
+  <h2 id="list-title">Kayıtlar</h2>
+  @switch (positions().status) {
+    @case ('loading') {
+      <div class="skeleton table-skeleton" role="status" aria-label="Kayıtlar yükleniyor"></div>
+    }
+    @case ('error') {
+      <div class="state alert" role="alert">
+        <span>Döviz kayıtları şu anda alınamadı.</span>
+        <button class="btn btn-quiet" type="button" (click)="loadPositions()">Tekrar dene</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (positions(); as p) {
+        @if (p.status === 'ready') {
+          @if (p.data.length === 0) {
+            <p class="muted">
+              Henüz döviz kaydı yok.
+              @if (auth.isManager()) {
+                "Yeni kayıt" düğmesiyle borç veya alacak ekleyebilirsiniz.
+              }
+            </p>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <caption class="sr-only">
+                  Döviz borç ve alacak kayıtları
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Tür</th>
+                    <th scope="col" class="num">Tutar</th>
+                    <th scope="col">Karşı taraf</th>
+                    <th scope="col">Vade</th>
+                    <th scope="col" class="num">Kullanılan kur</th>
+                    <th scope="col" class="num">TL değeri</th>
+                    @if (auth.isManager()) {
+                      <th scope="col"><span class="sr-only">İşlemler</span></th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (item of p.data; track item.id) {
+                    <tr>
+                      <td>
+                        <span class="badge" [class.liability]="item.kind === 'Liability'" [class.asset]="item.kind === 'Asset'">
+                          {{ kindLabels[item.kind] }}
+                        </span>
+                      </td>
+                      <td class="num">{{ formatMoney(item.amount, item.currency) }}</td>
+                      <td class="desc">{{ item.counterparty }}</td>
+                      <td>
+                        @if (item.dueDate) {
+                          {{ formatShortDate(item.dueDate) }}
+                          @if (due(item); as d) {
+                            <small class="due" [class.overdue]="d.overdue">{{ d.text }}</small>
+                          }
+                        } @else {
+                          <span class="muted">Vade yok</span>
+                        }
+                      </td>
+                      <td class="num">
+                        @if (item.rateUsed !== null) {
+                          {{ formatRate(item.rateUsed) }}
+                          @if (item.rateDate) {
+                            <small class="muted block">{{ formatShortDate(item.rateDate) }}</small>
+                          }
+                        } @else {
+                          <span class="muted">Kur yok</span>
+                        }
+                      </td>
+                      <td class="num" [class.muted]="item.valueTry === null">{{ tryValueText(item.valueTry) }}</td>
+                      @if (auth.isManager()) {
+                        <td class="row-actions">
+                          @if (confirmingId() === item.id) {
+                            <span class="confirm" role="group" aria-label="Silme onayı">
+                              <span>Silinsin mi?</span>
+                              <button
+                                type="button"
+                                class="btn btn-danger"
+                                [disabled]="deletingId() === item.id"
+                                (click)="confirmDelete(item)"
+                              >
+                                {{ deletingId() === item.id ? 'Siliniyor…' : 'Evet, sil' }}
+                              </button>
+                              <button type="button" class="btn btn-quiet" (click)="cancelDelete()">Vazgeç</button>
+                            </span>
+                          } @else {
+                            <button
+                              type="button"
+                              class="btn btn-quiet"
+                              [attr.aria-label]="'Sil: ' + kindLabels[item.kind] + ' ' + formatMoney(item.amount, item.currency)"
+                              (click)="askDelete(item.id)"
+                            >
+                              Sil
+                            </button>
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+      }
+    }
+  }
+</section>
