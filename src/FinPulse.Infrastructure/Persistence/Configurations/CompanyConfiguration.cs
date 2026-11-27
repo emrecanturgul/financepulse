@@ -15,5 +15,9 @@ internal sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
         builder.Property(x => x.Name).HasMaxLength(200).IsRequired();
         // VKN is 10 digits, TCKN (sole proprietors) is 11.
         builder.Property(x => x.TaxNumber).HasMaxLength(11);
+
+        // TRY amounts rounded to 2 decimals by the domain.
+        builder.Property(x => x.OpeningBalance).HasPrecision(18, 2);
+        builder.Property(x => x.MinimumCashBuffer).HasPrecision(18, 2);
     }
 }

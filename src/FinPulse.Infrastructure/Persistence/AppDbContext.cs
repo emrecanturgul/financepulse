@@ -17,6 +17,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Transaction> Transactions => Set<Transaction>();
     public DbSet<FxPosition> FxPositions => Set<FxPosition>();
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
+    public DbSet<PlannedCashFlow> PlannedCashFlows => Set<PlannedCashFlow>();
+    public DbSet<Budget> Budgets => Set<Budget>();
+    public DbSet<Counterparty> Counterparties => Set<Counterparty>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
 
     // Check-then-insert in the handlers gives a friendly 409 in the normal case; this catches the race where two
     // requests pass the check at the same moment and the unique index rejects the second one (otherwise a 500).
@@ -47,6 +51,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         configurationBuilder.Properties<CategoryType>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<UserRole>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<FxPositionKind>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<RecurrenceFrequency>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<CounterpartyKind>().HaveConversion<string>().HaveMaxLength(20);
 
         // Default for money amounts; rates and TRY snapshots override this in their configurations.
         configurationBuilder.Properties<decimal>().HavePrecision(18, 4);
