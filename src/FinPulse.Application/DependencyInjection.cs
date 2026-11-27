@@ -3,6 +3,7 @@ using FinPulse.Application.Abstractions.Messaging;
 using FinPulse.Application.Behaviors;
 using FinPulse.Application.Features.Auth;
 using FinPulse.Application.Features.ExchangeRates;
+using FinPulse.Application.Features.FxPositions;
 using FinPulse.Application.Messaging;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<SessionIssuer>();
         services.AddScoped<ExchangeRateLookup>();
         services.AddScoped<CurrentExchangeRates>();
+        services.AddScoped<FxPositionReader>();
 
         // Validators are internal like handlers, so scanning must include internal types.
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, ServiceLifetime.Scoped, includeInternalTypes: true);
