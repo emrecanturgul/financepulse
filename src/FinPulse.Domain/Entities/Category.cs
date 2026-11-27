@@ -29,4 +29,13 @@ public sealed class Category
         Name = name.Trim();
         Type = type;
     }
+
+    // Only the name can change: switching income/expense would silently flip the sign of every past transaction.
+    public void Rename(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Category name is required.", nameof(name));
+
+        Name = name.Trim();
+    }
 }

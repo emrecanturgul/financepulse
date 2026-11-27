@@ -17,6 +17,7 @@ internal sealed class AppExceptionHandler(IProblemDetailsService problemDetailsS
             ConflictException => (StatusCodes.Status409Conflict, "İşlem mevcut verilerle çakışıyor."),
             UnauthorizedException => (StatusCodes.Status401Unauthorized, "Kimlik doğrulanamadı."),
             ExternalServiceException => (StatusCodes.Status502BadGateway, "Dış servis yanıt vermedi."),
+            NotFoundException => (StatusCodes.Status404NotFound, "Kayıt bulunamadı."),
             TooManyRequestsException => (StatusCodes.Status429TooManyRequests, "Çok fazla istek."),
             // A new AppException type without a mapping is a programming mistake; let the catch-all report it.
             _ => (0, ""),
