@@ -17,3 +17,6 @@ public sealed class TooManyRequestsException(string message, TimeSpan retryAfter
 
 // An outside service (e.g. TCMB EVDS) failed or answered with unusable data. -> 502
 public sealed class ExternalServiceException(string message) : AppException(message);
+
+// The record does not exist in the caller's company. Also used for other companies' ids, so they cannot be probed. → 404
+public sealed class NotFoundException(string message) : AppException(message);
