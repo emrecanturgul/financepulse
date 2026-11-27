@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using FinPulse.Application;
 using FinPulse.Infrastructure;
 using FinPulse.Infrastructure.Authentication;
+using FinPulse.Infrastructure.ExchangeRates;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FinPulse.UnitTests;
@@ -19,7 +20,12 @@ internal static class TestServices
         RefreshTokenDays = refreshTokenDays,
     };
 
-    public static ServiceProvider Build(TimeProvider? timeProvider = null, JwtOptions? jwtOptions = null)
+    public static ServiceProvider Build(
+        TimeProvider? timeProvider = null,
+        JwtOptions? jwtOptions = null,
+        ExchangeRatesOptions? ratesOptions = null,
+        string? redisConnectionString = null,
+        Action<IServiceCollection>? overrides = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -30,7 +36,11 @@ internal static class TestServices
 
         services.AddApplication();
         // The connection string is never opened here; no test in this project touches the database.
-        services.AddInfrastructure("Host=unused;Database=unused", jwtOptions ?? CreateJwtOptions());
+        services.AddInfrastructure("Host=unused;Database=unused", jwtOptions ?? CreateJwtOptions(),
+            ratesOptions: ratesOptions, redisConnectionString: redisConnectionString);
+
+        // Last registration wins, so a fake registered here replaces the real service.
+        overrides?.Invoke(services);
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }

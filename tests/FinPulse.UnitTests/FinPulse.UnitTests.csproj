@@ -20,6 +20,7 @@
     <ProjectReference Include="..\..\src\FinPulse.Domain\FinPulse.Domain.csproj" />
     <ProjectReference Include="..\..\src\FinPulse.Application\FinPulse.Application.csproj" />
     <ProjectReference Include="..\..\src\FinPulse.Infrastructure\FinPulse.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\FinPulse.DemoData\FinPulse.DemoData.csproj" />
   </ItemGroup>
 
   <ItemGroup>
