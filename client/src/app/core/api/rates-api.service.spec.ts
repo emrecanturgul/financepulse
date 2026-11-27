@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ExchangeRate, RatesApi, addDays, toIsoDate } from './rates-api.service';
+import { ExchangeRate, RatesApi, addDays } from './rates-api.service';
 
 const usd: ExchangeRate = { currency: 'USD', date: '2026-11-24', buyingRate: 42.1, sellingRate: 42.2, source: 'TCMB EVDS' };
 const onOrBeforeUrl = (r: { url: string }) => r.url === '/api/exchange-rates/on-or-before';
@@ -42,11 +42,11 @@ describe('RatesApi', () => {
     expect(status).toBe(500);
   });
 
-  it('latest uses today as the date', () => {
-    api.latest('USD').subscribe();
-    const req = http.expectOne(onOrBeforeUrl);
-    expect(req.request.params.get('date')).toBe(toIsoDate(new Date()));
-    req.flush(usd);
+  it('current reads all latest rates in one call', () => {
+    let result: ExchangeRate[] = [];
+    api.current().subscribe((r) => (result = r));
+    http.expectOne('/api/exchange-rates/current').flush([usd]);
+    expect(result).toEqual([usd]);
   });
 
   it('history sends the range and returns the list', () => {

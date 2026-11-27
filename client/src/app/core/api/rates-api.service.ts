@@ -29,12 +29,9 @@ export function addDays(iso: string, days: number): string {
 export class RatesApi {
   private readonly http = inject(HttpClient);
 
-  /**
-   * Latest published rate, or null when nothing was imported yet.
-   * The single place to switch to GET /api/exchange-rates/current once it exists.
-   */
-  latest(currency: FxCurrency): Observable<ExchangeRate | null> {
-    return this.onOrBefore(currency, toIsoDate(new Date()));
+  /** Latest published rate of every currency in one call; an empty list when nothing was imported yet. */
+  current(): Observable<ExchangeRate[]> {
+    return this.http.get<ExchangeRate[]>('/api/exchange-rates/current');
   }
 
   /** Last published rate on or before the date (weekends and holidays fall back); null on 404. */

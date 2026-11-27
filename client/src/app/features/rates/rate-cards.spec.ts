@@ -31,13 +31,13 @@ describe('RateCards', () => {
         (date === undefined || r.params.get('date') === date),
     );
 
+  const current = () => http.expectOne('/api/exchange-rates/current');
+
   afterEach(() => http.verify());
 
   it('shows both currencies with change and source line', () => {
     const fixture = create();
-    for (const currency of ['USD', 'EUR']) {
-      onOrBefore(currency).flush(body(currency, '2026-11-24', 42.5));
-    }
+    current().flush(['USD', 'EUR'].map((c) => body(c, '2026-11-24', 42.5)));
     for (const currency of ['USD', 'EUR']) {
       // The previous day is looked up from the day before the latest published date.
       onOrBefore(currency, '2026-11-23').flush(body(currency, '2026-11-21', 42.0));
@@ -54,9 +54,7 @@ describe('RateCards', () => {
 
   it('shows the simulation line when the source says so', () => {
     const fixture = create();
-    for (const currency of ['USD', 'EUR']) {
-      onOrBefore(currency).flush(body(currency, '2026-11-24', 42.5, 'Simülasyon'));
-    }
+    current().flush(['USD', 'EUR'].map((c) => body(c, '2026-11-24', 42.5, 'Simülasyon')));
     for (const currency of ['USD', 'EUR']) {
       onOrBefore(currency, '2026-11-23').flush(null, notFound);
     }
@@ -68,25 +66,20 @@ describe('RateCards', () => {
 
   it('shows the empty state when the API has no data', () => {
     const fixture = create();
-    for (const currency of ['USD', 'EUR']) {
-      onOrBefore(currency).flush(null, notFound);
-    }
+    current().flush([]);
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Henüz kur verisi yok');
   });
 
   it('shows an error with a working retry button', () => {
     const fixture = create();
-    onOrBefore('USD').flush(null, { status: 500, statusText: 'Server Error' });
+    current().flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('[role="alert"]')).not.toBeNull();
 
     (element.querySelector('button') as HTMLButtonElement).click();
-    // The failed first load cancelled its EUR request; only the retry's open requests need answers.
-    const open = http.match((r) => r.url === '/api/exchange-rates/on-or-before').filter((r) => !r.cancelled);
-    expect(open.length).toBe(2);
-    open.forEach((r) => r.flush(null, notFound));
+    current().flush([]);
     fixture.detectChanges();
     expect(element.textContent).toContain('Henüz kur verisi yok');
   });
