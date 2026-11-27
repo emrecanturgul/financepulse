@@ -43,24 +43,25 @@ export class RateCards implements OnInit {
 
   protected load(): void {
     this.state.set('loading');
-    forkJoin(
-      CURRENCIES.map((currency) =>
-        this.api.latest(currency).pipe(
+    this.api
+      .current()
+      .pipe(
+        switchMap((rates) => {
+          const wanted = CURRENCIES.map((c) => rates.find((r) => r.currency === c)).filter((r) => !!r);
+          if (wanted.length === 0) return of<RateCardData[]>([]);
           // The day before the latest published one; on-or-before then returns the previous published day.
-          switchMap((rate) =>
-            rate
-              ? this.api.onOrBefore(currency, addDays(rate.date, -1)).pipe(
-                  map((previous): RateCardData => ({ currency, rate, change: computeChange(rate, previous) })),
-                )
-              : of(null),
-          ),
-        ),
-      ),
-    )
+          return forkJoin(
+            wanted.map((rate) =>
+              this.api.onOrBefore(rate.currency, addDays(rate.date, -1)).pipe(
+                map((previous): RateCardData => ({ currency: rate.currency, rate, change: computeChange(rate, previous) })),
+              ),
+            ),
+          );
+        }),
+      )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (results) => {
-          const cards = results.filter((card): card is RateCardData => card !== null);
+        next: (cards) => {
           this.cards.set(cards);
           this.state.set(cards.length === 0 ? 'empty' : 'ready');
         },

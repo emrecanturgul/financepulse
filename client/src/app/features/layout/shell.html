@@ -20,11 +20,13 @@
         <a routerLink="/ayarlar" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
           >Ayarlar</a
         >
-        @if (auth.isManager()) {
-          <ul class="sub">
+        <ul class="sub">
+          <li><a routerLink="/ayarlar/kategoriler" routerLinkActive="active">Kategoriler</a></li>
+          <li><a routerLink="/ayarlar/sirket" routerLinkActive="active">Şirket bilgileri</a></li>
+          @if (auth.isManager()) {
             <li><a routerLink="/ayarlar/kullanicilar" routerLinkActive="active">Kullanıcılar</a></li>
-          </ul>
-        }
+          }
+        </ul>
       </li>
     </ul>
   </nav>

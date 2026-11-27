@@ -1,0 +1,104 @@
+<h1>Kategoriler</h1>
+<p class="muted">İşlemlerinizi gruplamak için gelir ve gider kategorileri.</p>
+
+@if (message(); as text) {
+  <p class="alert wide" role="alert">{{ text }}</p>
+}
+@if (notice(); as text) {
+  <p class="notice wide" role="status">{{ text }}</p>
+}
+
+@if (auth.isManager()) {
+  <form class="add" [formGroup]="addForm" (ngSubmit)="add()" novalidate aria-label="Yeni kategori">
+    <div class="field">
+      <label for="cat-name">Kategori adı</label>
+      <input id="cat-name" type="text" formControlName="name" autocomplete="off" />
+      <app-field-error [control]="addForm.controls.name" />
+    </div>
+    <div class="field">
+      <label for="cat-type">Tür</label>
+      <select id="cat-type" formControlName="type">
+        <option value="Income">{{ typeLabels.Income }}</option>
+        <option value="Expense">{{ typeLabels.Expense }}</option>
+      </select>
+    </div>
+    <div class="field">
+      <button class="btn" type="submit" [disabled]="addBusy()">{{ addBusy() ? 'Ekleniyor…' : 'Kategori ekle' }}</button>
+    </div>
+  </form>
+}
+
+@switch (state()) {
+  @case ('loading') {
+    <p class="muted" role="status">Kategoriler yükleniyor…</p>
+  }
+  @case ('error') {
+    <div class="alert wide state" role="alert">
+      <span>Kategoriler şu anda alınamadı.</span>
+      <button class="btn btn-quiet" type="button" (click)="load()">Tekrar dene</button>
+    </div>
+  }
+  @case ('ready') {
+    @for (group of groups(); track group.type) {
+      <section class="group" [attr.aria-labelledby]="'group-' + group.type">
+        <h2 [id]="'group-' + group.type">{{ typeLabels[group.type] }}</h2>
+        @if (group.items.length === 0) {
+          <p class="muted">Bu türde kategori yok.</p>
+        } @else {
+          <ul>
+            @for (item of group.items; track item.id) {
+              <li>
+                @if (renamingId() === item.id) {
+                  <form class="rename" [formGroup]="renameForm" (ngSubmit)="saveRename(item)" novalidate>
+                    <div class="field">
+                      <label [for]="'rename-' + item.id">Yeni ad</label>
+                      <input [id]="'rename-' + item.id" type="text" formControlName="name" autocomplete="off" />
+                      <app-field-error [control]="renameForm.controls.name" />
+                    </div>
+                    <button class="btn" type="submit" [disabled]="busyId() === item.id">Kaydet</button>
+                    <button class="btn btn-quiet" type="button" (click)="cancelRename()">Vazgeç</button>
+                  </form>
+                } @else {
+                  <span class="name">{{ item.name }}</span>
+                  @if (auth.isManager()) {
+                    <span class="actions">
+                      @if (confirmingId() === item.id) {
+                        <span>Silinsin mi?</span>
+                        <button
+                          class="btn btn-danger"
+                          type="button"
+                          [disabled]="busyId() === item.id"
+                          (click)="confirmDelete(item)"
+                        >
+                          {{ busyId() === item.id ? 'Siliniyor…' : 'Evet, sil' }}
+                        </button>
+                        <button class="btn btn-quiet" type="button" (click)="cancelDelete()">Vazgeç</button>
+                      } @else {
+                        <button
+                          class="btn btn-quiet"
+                          type="button"
+                          [attr.aria-label]="'Adını değiştir: ' + item.name"
+                          (click)="startRename(item)"
+                        >
+                          Adını değiştir
+                        </button>
+                        <button
+                          class="btn btn-quiet"
+                          type="button"
+                          [attr.aria-label]="'Sil: ' + item.name"
+                          (click)="askDelete(item)"
+                        >
+                          Sil
+                        </button>
+                      }
+                    </span>
+                  }
+                }
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+  }
+}

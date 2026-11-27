@@ -134,3 +134,16 @@ a {
   background: transparent;
   border: 1px solid var(--border);
 }
+
+.btn-danger {
+  background: var(--danger);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

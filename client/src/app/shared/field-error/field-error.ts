@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
 import { AbstractControl } from '@angular/forms';
 
 @Component({
@@ -14,8 +14,18 @@ export class FieldError {
   readonly control = input.required<AbstractControl>();
   readonly id = input<string>();
 
-  // Not a signal-based read of control state, so the template re-evaluates on each change detection.
-  message(): string | null {
+  // Control state is not a signal: bump a counter on every control event so this OnPush view refreshes.
+  private readonly version = signal(0);
+
+  constructor() {
+    effect((onCleanup) => {
+      const subscription = this.control().events.subscribe(() => this.version.update((v) => v + 1));
+      onCleanup(() => subscription.unsubscribe());
+    });
+  }
+
+  protected readonly message = computed<string | null>(() => {
+    this.version();
     const control = this.control();
     if (!control.touched || !control.errors) return null;
     const errors = control.errors;
@@ -23,6 +33,11 @@ export class FieldError {
     if (errors['required']) return 'Bu alan zorunludur.';
     if (errors['email']) return 'Geçerli bir e-posta adresi girin.';
     if (errors['minlength']) return 'Değer çok kısa.';
+    if (errors['maxlength']) return 'Değer çok uzun.';
+    if (errors['min']) return 'Tutar sıfırdan büyük olmalıdır.';
+    if (errors['decimals']) return 'Tutar en fazla 2 ondalık basamak içerebilir.';
+    if (errors['futureDate']) return 'Tarih bugünden sonra olamaz.';
+    if (errors['taxNumber']) return 'Vergi numarası 10 (VKN) ya da 11 (TCKN) haneli olmalıdır.';
     return 'Geçersiz değer.';
-  }
+  });
 }
