@@ -32,3 +32,11 @@ export function applyProblemDetails(form: FormGroup, error: unknown): string | n
   if (fieldErrors.length > 0 && !unmatched) return null;
   return problem.detail ?? problem.title ?? GENERIC_MESSAGE;
 }
+
+/** Page-level text for errors without a form (delete, list): the server's Turkish detail when there is one. */
+export function problemMessage(error: unknown, fallback = GENERIC_MESSAGE): string {
+  if (!(error instanceof HttpErrorResponse)) return fallback;
+  if (error.status === 0) return 'Sunucuya ulaşılamadı. Bağlantınızı kontrol edin.';
+  const problem = (error.error ?? {}) as ProblemDetails;
+  return problem.detail ?? problem.title ?? fallback;
+}
