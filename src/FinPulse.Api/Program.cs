@@ -172,6 +172,8 @@ try
     app.MapFxPositionEndpoints();
     app.MapReportEndpoints();
     app.MapBudgetEndpoints();
+    app.MapCounterpartyEndpoints();
+    app.MapInvoiceEndpoints();
 
     app.Run();
 }
