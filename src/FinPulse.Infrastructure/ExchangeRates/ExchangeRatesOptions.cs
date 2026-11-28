@@ -28,8 +28,23 @@ public sealed class ExchangeRatesOptions
     // Longer than the refresh interval, so one missed refresh does not empty the cache.
     public int CacheTtlMinutes { get; set; } = 120;
 
+    // Monthly CPI is always read from EVDS (there is no simulation), so these apply in every environment.
+    public int CpiBackfillYears { get; set; } = 5;
+
+    // Later runs re-import this many months: CPI is published early in the next month and can be revised.
+    public int CpiRecentMonths { get; set; } = 4;
+
+    public int CpiRefreshIntervalHours { get; set; } = 24;
+
     public void Validate()
     {
+        if (CpiBackfillYears is < 1 or > 10)
+            throw new InvalidOperationException("ExchangeRates:CpiBackfillYears must be between 1 and 10.");
+        if (CpiRecentMonths is < 1 or > 24)
+            throw new InvalidOperationException("ExchangeRates:CpiRecentMonths must be between 1 and 24.");
+        if (CpiRefreshIntervalHours < 1)
+            throw new InvalidOperationException("ExchangeRates:CpiRefreshIntervalHours must be positive.");
+
         if (!Enum.IsDefined(Source))
             throw new InvalidOperationException("ExchangeRates:Source must be Evds or Simulated.");
         if (BackfillYears is < 1 or > 10)

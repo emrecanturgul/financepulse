@@ -18,6 +18,7 @@ public interface IAppDbContext
     DbSet<Budget> Budgets { get; }
     DbSet<Counterparty> Counterparties { get; }
     DbSet<Invoice> Invoices { get; }
+    DbSet<CpiIndexValue> CpiIndexValues { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

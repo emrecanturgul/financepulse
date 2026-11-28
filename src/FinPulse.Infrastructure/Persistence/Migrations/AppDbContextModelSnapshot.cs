@@ -151,6 +151,42 @@ namespace FinPulse.Infrastructure.Persistence.Migrations
                     b.ToTable("Counterparties");
                 });
 
+            modelBuilder.Entity("FinPulse.Domain.Entities.CpiIndexValue", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("FetchedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<string>("SeriesCode")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SeriesCode", "Month")
+                        .IsUnique();
+
+                    b.ToTable("CpiIndexValues");
+                });
+
             modelBuilder.Entity("FinPulse.Domain.Entities.ExchangeRate", b =>
                 {
                     b.Property<long>("Id")

@@ -9,6 +9,10 @@ internal sealed class GetCategoryBreakdownQueryValidator : AbstractValidator<Get
     {
         RuleFor(x => x.Type).IsInEnum().WithName("Tür");
 
+        RuleFor(x => x.Valuation)
+            .Must(text => ReportValuationParser.TryParse(text, out _))
+            .WithMessage("Değerleme nominal ya da real olmalıdır.").WithName("Değerleme");
+
         // Checked on the resolved range, so a lone `from` or `to` is validated against the defaults too.
         RuleFor(x => x).Custom((query, context) =>
         {
