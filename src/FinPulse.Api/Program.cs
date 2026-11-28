@@ -166,6 +166,7 @@ try
     app.MapAuthEndpoints();
     app.MapUserEndpoints();
     app.MapCompanyEndpoints();
+    app.MapCashPlanningEndpoints();
     app.MapCategoryEndpoints();
     app.MapTransactionEndpoints();
     app.MapExchangeRateEndpoints();
