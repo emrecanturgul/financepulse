@@ -11,7 +11,6 @@ internal sealed class GetBudgetUsageQueryHandler(IAppDbContext db, ICurrentUser 
     public async Task<BudgetUsageResponse> Handle(GetBudgetUsageQuery request, CancellationToken cancellationToken)
     {
         var month = MonthText.ResolveOrCurrent(request.Month, timeProvider);
-        var next = month.AddMonths(1);
 
         var budgets = await (
             from budget in db.Budgets.AsNoTracking()
@@ -22,7 +21,7 @@ internal sealed class GetBudgetUsageQueryHandler(IAppDbContext db, ICurrentUser 
 
         // One GROUP BY in the database; the transactions of the month are never loaded row by row.
         var spentByCategory = await db.Transactions.AsNoTracking()
-            .Where(t => t.CompanyId == currentUser.CompanyId && t.Date >= month && t.Date < next)
+            .InMonth(currentUser.CompanyId, month)
             .GroupBy(t => t.CategoryId)
             .Select(g => new { CategoryId = g.Key, Spent = g.Sum(t => t.AmountTry) })
             .ToDictionaryAsync(x => x.CategoryId, x => x.Spent, cancellationToken);
@@ -31,9 +30,8 @@ internal sealed class GetBudgetUsageQueryHandler(IAppDbContext db, ICurrentUser 
             .Select(b =>
             {
                 var spent = spentByCategory.GetValueOrDefault(b.CategoryId);
-                // Amount > 0 is a domain invariant, so the division is safe.
                 return new BudgetUsageItem(b.BudgetId, b.CategoryId, b.Name, b.Amount, spent, b.Amount - spent,
-                    Math.Round(spent / b.Amount, 4, MidpointRounding.AwayFromZero));
+                    BudgetUsageMath.Usage(spent, b.Amount));
             })
             .OrderByDescending(i => i.Usage).ThenBy(i => i.CategoryName)
             .ToList();

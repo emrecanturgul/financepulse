@@ -1,5 +1,6 @@
 using System.Globalization;
 using FinPulse.Application.Abstractions.Messaging;
+using FinPulse.Application.Abstractions.Realtime;
 using FinPulse.Application.Behaviors;
 using FinPulse.Application.Features.Auth;
 using FinPulse.Application.Features.ExchangeRates;
@@ -7,6 +8,7 @@ using FinPulse.Application.Features.FxPositions;
 using FinPulse.Application.Messaging;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace FinPulse.Application;
 
@@ -26,6 +28,9 @@ public static class DependencyInjection
 
         foreach (var (contract, type) in handlers)
             services.AddScoped(contract, type);
+
+        // Silent default; a host with a real transport (the Api) replaces it.
+        services.TryAddSingleton<IRealtimeNotifier, NoRealtimeNotifier>();
 
         // Scoped like the DbContext it writes to.
         services.AddScoped<SessionIssuer>();
