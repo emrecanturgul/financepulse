@@ -20,6 +20,8 @@ export class Shell {
     { label: 'Döviz Pozisyonu', path: '/doviz-pozisyonu' },
     { label: 'Nakit Takvimi', path: '/nakit-takvimi' },
     { label: 'Bütçe', path: '/butce' },
+    { label: 'Müşteri ve Tedarikçi', path: '/karsi-taraflar' },
+    { label: 'Faturalar', path: '/faturalar' },
     { label: 'Senaryolar', path: '/senaryolar' },
     { label: 'Anomaliler', path: '/anomaliler' },
     { label: 'Sohbet', path: '/sohbet' },

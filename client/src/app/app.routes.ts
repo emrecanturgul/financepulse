@@ -34,8 +34,25 @@ export const routes: Routes = [
         path: 'doviz-pozisyonu',
         loadComponent: () => import('./features/fx-position/fx-position-page').then((m) => m.FxPositionPage),
       },
-      placeholder('Nakit Takvimi', 'nakit-takvimi'),
-      placeholder('Bütçe', 'butce'),
+      {
+        path: 'nakit-takvimi',
+        loadComponent: () =>
+          import('./features/cash-calendar/cash-calendar-page').then((m) => m.CashCalendarPage),
+      },
+      {
+        path: 'butce',
+        loadComponent: () => import('./features/budget/budget-page').then((m) => m.BudgetPage),
+      },
+      {
+        path: 'karsi-taraflar',
+        loadComponent: () =>
+          import('./features/counterparties/counterparties-page').then((m) => m.CounterpartiesPage),
+      },
+      {
+        path: 'faturalar',
+        loadComponent: () =>
+          import('./features/counterparties/invoices-page').then((m) => m.InvoicesPage),
+      },
       placeholder('Senaryolar', 'senaryolar'),
       placeholder('Anomaliler', 'anomaliler'),
       placeholder('Sohbet', 'sohbet'),
@@ -52,6 +69,11 @@ export const routes: Routes = [
             path: 'kategoriler',
             loadComponent: () =>
               import('./features/settings/categories-page').then((m) => m.CategoriesPage),
+          },
+          {
+            path: 'nakit',
+            loadComponent: () =>
+              import('./features/settings/cash-settings-page').then((m) => m.CashSettingsPage),
           },
           {
             path: 'sirket',
