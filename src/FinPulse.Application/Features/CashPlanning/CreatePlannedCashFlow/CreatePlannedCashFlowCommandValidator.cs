@@ -1,3 +1,4 @@
+using FinPulse.Application.Common;
 using FinPulse.Domain.Enums;
 using FluentValidation;
 
@@ -12,7 +13,10 @@ internal sealed class CreatePlannedCashFlowCommandValidator : AbstractValidator<
         RuleFor(x => x.Amount).GreaterThan(0).PrecisionScale(18, 2, ignoreTrailingZeros: true).WithName("Tutar");
         RuleFor(x => x.Currency).IsInEnum().WithName("Para birimi");
         RuleFor(x => x.Frequency).IsInEnum().WithName("Tekrar");
-        RuleFor(x => x.StartDate).NotEmpty().WithName("Başlangıç tarihi");
+        RuleFor(x => x.StartDate).NotEmpty().Must(PlausibleDates.Contains).WithMessage(PlausibleDates.Message)
+            .WithName("Başlangıç tarihi");
+        RuleFor(x => x.EndDate).Must(date => PlausibleDates.Contains(date!.Value)).When(x => x.EndDate is not null)
+            .WithMessage(PlausibleDates.Message).WithName("Bitiş tarihi");
 
         // The same rules the entity enforces, checked here too so the user gets a field error instead of a 500.
         RuleFor(x => x.EndDate).Null()

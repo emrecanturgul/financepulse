@@ -19,6 +19,13 @@ internal sealed class DeleteCategoryCommandHandler(IAppDbContext db, ICurrentUse
         if (await db.Transactions.AnyAsync(t => t.CategoryId == category.Id, cancellationToken))
             throw new ConflictException("Bu kategoride işlem olduğu için silinemez.");
 
+        // Budgets and planned items also hold Restrict foreign keys; without these checks the delete is a 500.
+        if (await db.Budgets.AnyAsync(b => b.CategoryId == category.Id, cancellationToken))
+            throw new ConflictException("Bu kategoriye bütçe tanımlı olduğu için silinemez.");
+
+        if (await db.PlannedCashFlows.AnyAsync(p => p.CategoryId == category.Id, cancellationToken))
+            throw new ConflictException("Bu kategoride planlı ödeme veya tahsilat olduğu için silinemez.");
+
         db.Categories.Remove(category);
         await db.SaveChangesAsync(cancellationToken);
         return true;

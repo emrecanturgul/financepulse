@@ -6,7 +6,8 @@ internal sealed class GetInvoicesQueryValidator : AbstractValidator<GetInvoicesQ
 {
     public GetInvoicesQueryValidator()
     {
-        RuleFor(x => x.Page).GreaterThanOrEqualTo(1).WithName("Sayfa");
+        // The upper bound keeps (page - 1) * pageSize inside int; nobody pages that far by hand.
+        RuleFor(x => x.Page).InclusiveBetween(1, 100_000).WithName("Sayfa");
         // The upper bound keeps one request from pulling the whole table.
         RuleFor(x => x.PageSize).InclusiveBetween(1, GetInvoicesQuery.MaxPageSize).WithName("Sayfa boyutu");
         RuleFor(x => x.Status)

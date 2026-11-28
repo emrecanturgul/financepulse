@@ -22,7 +22,7 @@ public sealed class ThirdReviewFindingTests(ApiFactory factory)
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
     }
 
-    [Fact(Skip = "S-8: DeleteCategory checks only transactions; the Restrict FK from budgets turns the delete into a 500")]
+    [Fact]
     public async Task S8_category_with_a_budget_cannot_be_deleted_and_says_why()
     {
         var manager = await RegisterAsync(_client);
@@ -35,7 +35,7 @@ public sealed class ThirdReviewFindingTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Conflict, delete.StatusCode);
     }
 
-    [Fact(Skip = "S-8: DeleteCategory checks only transactions; the Restrict FK from planned flows turns the delete into a 500")]
+    [Fact]
     public async Task S8_category_with_a_planned_item_cannot_be_deleted_and_says_why()
     {
         var manager = await RegisterAsync(_client);
@@ -50,7 +50,7 @@ public sealed class ThirdReviewFindingTests(ApiFactory factory)
     }
 
     // "0001-01" parses to DateOnly.MinValue, which the Budget entity treats as "missing" and throws on.
-    [Fact(Skip = "S-9: month 0001-01 passes the validator, then the Budget constructor rejects DateOnly.MinValue with a 500")]
+    [Fact]
     public async Task S9_budget_for_month_0001_01_is_400_not_500()
     {
         var manager = await RegisterAsync(_client);
@@ -62,7 +62,7 @@ public sealed class ThirdReviewFindingTests(ApiFactory factory)
     }
 
     // The handler computes month + 1, which does not exist after 9999-12.
-    [Fact(Skip = "S-9: usage computes month.AddMonths(1), which throws after 9999-12")]
+    [Fact]
     public async Task S9_budget_usage_for_month_9999_12_is_not_500()
     {
         var manager = await RegisterAsync(_client);
@@ -73,7 +73,7 @@ public sealed class ThirdReviewFindingTests(ApiFactory factory)
     }
 
     // A lone "from" gets "+ 90 days", which overflows DateOnly near its maximum.
-    [Fact(Skip = "S-9: a lone from gets AddDays(90), which throws near DateOnly.MaxValue")]
+    [Fact]
     public async Task S9_upcoming_from_the_last_representable_day_is_not_500()
     {
         var manager = await RegisterAsync(_client);
@@ -84,7 +84,7 @@ public sealed class ThirdReviewFindingTests(ApiFactory factory)
     }
 
     // Expanding a weekly item computes the occurrence after the window's last day, which can be past 9999-12-31.
-    [Fact(Skip = "S-9: OccurrencesBetween computes the occurrence after the window, past DateOnly.MaxValue")]
+    [Fact]
     public async Task S9_weekly_item_at_the_end_of_the_calendar_does_not_break_upcoming()
     {
         var manager = await RegisterAsync(_client);
@@ -104,7 +104,7 @@ public sealed class ThirdReviewFindingTests(ApiFactory factory)
     }
 
     // (page - 1) * pageSize is int arithmetic: page = int.MaxValue wraps to a negative OFFSET that PostgreSQL rejects.
-    [Theory(Skip = "S-10: (page - 1) * pageSize overflows int; PostgreSQL rejects the negative OFFSET with a 500")]
+    [Theory]
     [InlineData("/api/invoices?page=2147483647&pageSize=200")]
     [InlineData("/api/transactions?page=2147483647&pageSize=200")]
     public async Task S10_huge_page_number_is_not_500(string url)
@@ -118,7 +118,7 @@ public sealed class ThirdReviewFindingTests(ApiFactory factory)
 
     // Expansion walks every occurrence from the start date, so a weekly item dated in year 1 costs ~520k steps per
     // request; thousands of them make /upcoming a CPU sink. A plausible start-date range is the cheapest guard.
-    [Theory(Skip = "S-11: StartDate has no range, so one company can make /upcoming expand millions of dates per request")]
+    [Theory]
     [InlineData("0001-01-02")]
     [InlineData("1900-01-01")]
     [InlineData("2200-01-01")]

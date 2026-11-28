@@ -283,7 +283,9 @@ public sealed class CashPlanningTenantTests(ApiFactory factory)
     [InlineData("?from=2026-01-01&to=2026-01-01", HttpStatusCode.OK)]           // one day
     [InlineData("?from=2026-01-01&to=2027-01-03", HttpStatusCode.BadRequest)]   // 367 days
     [InlineData("?from=2026-02-01&to=2026-01-31", HttpStatusCode.BadRequest)]   // end before start
-    [InlineData("?from=1990-01-01", HttpStatusCode.OK)]                         // lone start: start + 90 days
+    [InlineData("?from=2001-01-01", HttpStatusCode.OK)]                         // lone start: start + 90 days
+    [InlineData("?from=1990-01-01", HttpStatusCode.BadRequest)]                 // outside 2000-2100 (S-9/S-11)
+    [InlineData("?from=2026-01-01&to=2101-01-01", HttpStatusCode.BadRequest)]   // end outside 2000-2100
     [InlineData("?to=2000-01-01", HttpStatusCode.BadRequest)]                   // lone end before today
     [InlineData("?to=2099-01-01", HttpStatusCode.BadRequest)]                   // lone end too far from today
     public async Task Upcoming_window_boundaries(string query, HttpStatusCode expected)

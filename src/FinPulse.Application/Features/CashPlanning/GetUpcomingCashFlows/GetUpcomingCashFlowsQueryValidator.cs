@@ -1,3 +1,4 @@
+using FinPulse.Application.Common;
 using FluentValidation;
 
 namespace FinPulse.Application.Features.CashPlanning.GetUpcomingCashFlows;
@@ -6,6 +7,11 @@ internal sealed class GetUpcomingCashFlowsQueryValidator : AbstractValidator<Get
 {
     public GetUpcomingCashFlowsQueryValidator()
     {
+        RuleFor(x => x.From).Must(date => PlausibleDates.Contains(date!.Value)).When(x => x.From is not null)
+            .WithMessage(PlausibleDates.Message).WithName("Başlangıç tarihi");
+        RuleFor(x => x.To).Must(date => PlausibleDates.Contains(date!.Value)).When(x => x.To is not null)
+            .WithMessage(PlausibleDates.Message).WithName("Bitiş tarihi");
+
         RuleFor(x => x.To).GreaterThanOrEqualTo(x => x.From)
             .When(x => x.From is not null && x.To is not null)
             .WithMessage("Bitiş tarihi başlangıç tarihinden önce olamaz.").WithName("Bitiş tarihi");

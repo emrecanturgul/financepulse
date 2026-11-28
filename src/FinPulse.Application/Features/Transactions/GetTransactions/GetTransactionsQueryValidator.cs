@@ -6,7 +6,8 @@ internal sealed class GetTransactionsQueryValidator : AbstractValidator<GetTrans
 {
     public GetTransactionsQueryValidator()
     {
-        RuleFor(x => x.Page).GreaterThanOrEqualTo(1).WithName("Sayfa");
+        // The upper bound keeps (page - 1) * pageSize inside int; nobody pages that far by hand.
+        RuleFor(x => x.Page).InclusiveBetween(1, 100_000).WithName("Sayfa");
         // The upper bound keeps one request from pulling the whole table.
         RuleFor(x => x.PageSize).InclusiveBetween(1, GetTransactionsQuery.MaxPageSize).WithName("Sayfa boyutu");
         RuleFor(x => x.To).GreaterThanOrEqualTo(x => x.From)
