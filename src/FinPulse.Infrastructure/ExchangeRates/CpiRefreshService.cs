@@ -1,6 +1,7 @@
 using FinPulse.Application.Abstractions;
 using FinPulse.Application.Abstractions.Inflation;
 using FinPulse.Application.Abstractions.Messaging;
+using FinPulse.Application.Common;
 using FinPulse.Application.Features.Inflation.ImportCpi;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -57,7 +58,7 @@ internal sealed class CpiRefreshService(
             var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
             var dispatcher = scope.ServiceProvider.GetRequiredService<IDispatcher>();
 
-            var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+            var today = timeProvider.GetTurkeyToday();
             var isEmpty = !await db.CpiIndexValues.AnyAsync(cancellationToken);
 
             var from = isEmpty
