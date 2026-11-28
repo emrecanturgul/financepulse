@@ -1,0 +1,81 @@
+<h1>Nakit ayarları</h1>
+<p class="muted">Nakit takvimi ve sıkışma uyarıları bu üç bilgiyle çalışır.</p>
+
+@switch (state()) {
+  @case ('loading') {
+    <p class="muted" role="status">Nakit ayarları yükleniyor…</p>
+  }
+  @case ('error') {
+    <div class="alert" role="alert">
+      <span>Nakit ayarları şu anda alınamadı.</span>
+      <button class="btn btn-quiet" type="button" (click)="load()">Tekrar dene</button>
+    </div>
+  }
+  @case ('ready') {
+    <form class="card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      @if (message(); as text) {
+        <p class="alert" role="alert">{{ text }}</p>
+      }
+      @if (success(); as text) {
+        <p class="notice" role="status">{{ text }}</p>
+      }
+      @if (!auth.isManager()) {
+        <p class="muted">Bu bilgileri yalnızca yönetici değiştirebilir.</p>
+      }
+
+      <div class="field">
+        <label for="cash-balance">Açılış bakiyesi (TL)</label>
+        <input
+          id="cash-balance"
+          type="number"
+          step="0.01"
+          inputmode="decimal"
+          formControlName="openingBalance"
+          aria-describedby="cash-balance-help"
+        />
+        <p id="cash-balance-help" class="help">
+          Nakit takvimi bu bakiyeden başlar; sonraki günlerin bakiyesi buna planlı gelir ve giderler eklenerek
+          hesaplanır. Hesabınız ekside ise eksi (-) değer girebilirsiniz.
+        </p>
+        <app-field-error [control]="form.controls.openingBalance" />
+      </div>
+
+      <div class="field">
+        <label for="cash-date">Açılış bakiyesi tarihi</label>
+        <input
+          id="cash-date"
+          type="date"
+          formControlName="openingBalanceDate"
+          [max]="today"
+          aria-describedby="cash-date-help"
+        />
+        <p id="cash-date-help" class="help">
+          Bakiyenin hangi güne ait olduğunu gösterir. Bugünden sonraki bir tarih seçilemez.
+        </p>
+        <app-field-error [control]="form.controls.openingBalanceDate" />
+      </div>
+
+      <div class="field">
+        <label for="cash-buffer">Asgari nakit tamponu (TL)</label>
+        <input
+          id="cash-buffer"
+          type="number"
+          step="0.01"
+          min="0"
+          inputmode="decimal"
+          formControlName="minimumCashBuffer"
+          aria-describedby="cash-buffer-help"
+        />
+        <p id="cash-buffer-help" class="help">
+          Kasada her zaman bulundurmak istediğiniz en düşük tutar. Tahmini bakiye bu tutarın altına inecekse sizi
+          önceden uyarırız. Tampon istemiyorsanız 0 bırakın.
+        </p>
+        <app-field-error [control]="form.controls.minimumCashBuffer" />
+      </div>
+
+      @if (auth.isManager()) {
+        <button class="btn" type="submit" [disabled]="busy()">{{ busy() ? 'Kaydediliyor…' : 'Kaydet' }}</button>
+      }
+    </form>
+  }
+}

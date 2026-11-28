@@ -1,0 +1,196 @@
+<div class="page-head">
+  <div>
+    <h1>Faturalar</h1>
+    <p class="muted">Tahsil edeceğiniz ve ödeyeceğiniz faturalar, vade tarihine göre sıralıdır.</p>
+  </div>
+  @if (auth.isManager() && !showForm()) {
+    <button class="btn" type="button" (click)="openForm()">Yeni fatura</button>
+  }
+</div>
+
+@if (notice(); as text) {
+  <p class="notice" role="status">{{ text }}</p>
+}
+@if (actionError(); as text) {
+  <p class="alert" role="alert">{{ text }}</p>
+}
+
+@if (showForm() && auth.isManager()) {
+  @if (counterpartiesLoaded() && counterparties().length === 0) {
+    <p class="alert" role="alert">
+      Fatura eklemek için önce bir müşteri veya tedarikçi gerekir.
+      <a routerLink="/karsi-taraflar">Kayıt ekleyin</a>.
+    </p>
+  }
+  <app-invoice-form [counterparties]="counterparties()" (created)="onCreated()" (cancelled)="showForm.set(false)" />
+}
+
+<section class="panel" aria-labelledby="inv-list-title" [attr.aria-busy]="state() === 'loading'">
+  <h2 id="inv-list-title">Fatura listesi</h2>
+
+  <div class="field-grid" role="search" aria-label="Fatura filtreleri">
+    <div class="field">
+      <label for="inv-status-filter">Durum</label>
+      <select id="inv-status-filter" [value]="statusFilter()" (change)="onStatusFilter($event)">
+        <option value="">Tümü</option>
+        <option value="open">{{ statusLabels.open }}</option>
+        <option value="overdue">{{ statusLabels.overdue }}</option>
+        <option value="paid">{{ statusLabels.paid }}</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="inv-cp-filter">Müşteri / tedarikçi</label>
+      <select id="inv-cp-filter" [value]="counterpartyFilter()" (change)="onCounterpartyFilter($event)">
+        <option value="">Tümü</option>
+        @for (c of counterparties(); track c.id) {
+          <option [value]="c.id">{{ c.name }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <p class="muted" role="status">Faturalar yükleniyor…</p>
+    }
+    @case ('error') {
+      <div class="state-row alert" role="alert">
+        <span>Faturalar şu anda alınamadı.</span>
+        <button class="btn btn-quiet" type="button" (click)="load()">Tekrar dene</button>
+      </div>
+    }
+    @case ('empty') {
+      <p class="muted">
+        @if (statusFilter() || counterpartyFilter()) {
+          Bu filtrelere uyan fatura yok.
+        } @else {
+          Henüz fatura yok.
+        }
+      </p>
+    }
+    @case ('ready') {
+      @if (result(); as data) {
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">
+              Faturalar
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Firma</th>
+                <th scope="col">Fatura no</th>
+                <th scope="col">Fatura tarihi</th>
+                <th scope="col">Vade</th>
+                <th scope="col" class="num">Tutar</th>
+                <th scope="col">Durum</th>
+                @if (auth.isManager()) {
+                  <th scope="col"><span class="sr-only">İşlemler</span></th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of data.items; track item.id) {
+                <tr>
+                  <td class="desc">
+                    {{ item.counterpartyName }}
+                    <small class="muted block">{{ kindLabels[item.kind] }}</small>
+                  </td>
+                  <td>{{ item.number }}</td>
+                  <td>{{ formatShortDate(item.issueDate) }}</td>
+                  <td>{{ formatShortDate(item.dueDate) }}</td>
+                  <td class="num">{{ formatMoney(item.amount, item.currency) }}</td>
+                  <td>
+                    <span
+                      class="badge"
+                      [class.badge-ok]="invoiceStatus(item) === 'paid'"
+                      [class.badge-warn]="invoiceStatus(item) === 'open'"
+                      [class.badge-danger]="invoiceStatus(item) === 'overdue'"
+                    >
+                      {{ statusLabels[invoiceStatus(item)] }}
+                    </span>
+                    @if (item.paidDate) {
+                      <small class="muted block">
+                        {{ formatShortDate(item.paidDate) }} · {{ paidNote(item.delayDays) }}
+                      </small>
+                    }
+                  </td>
+                  @if (auth.isManager()) {
+                    <td class="row-actions">
+                      @if (payingId() === item.id) {
+                        <span class="confirm" role="group" aria-label="Ödeme tarihi">
+                          <label [for]="'pay-' + item.id">Ödeme tarihi</label>
+                          <input
+                            [id]="'pay-' + item.id"
+                            type="date"
+                            [formControl]="payDate"
+                            [min]="item.issueDate"
+                            [max]="today"
+                          />
+                          <button
+                            type="button"
+                            class="btn btn-small"
+                            [disabled]="payBusy()"
+                            (click)="confirmPay(item)"
+                          >
+                            {{ payBusy() ? 'Kaydediliyor…' : 'Kaydet' }}
+                          </button>
+                          <button type="button" class="btn btn-quiet btn-small" (click)="cancelPay()">Vazgeç</button>
+                          <app-field-error [control]="payDate" />
+                        </span>
+                      } @else if (confirmingId() === item.id) {
+                        <span class="confirm" role="group" aria-label="Silme onayı">
+                          <span>Silinsin mi?</span>
+                          <button
+                            type="button"
+                            class="btn btn-danger btn-small"
+                            [disabled]="deletingId() === item.id"
+                            (click)="confirmDelete(item)"
+                          >
+                            {{ deletingId() === item.id ? 'Siliniyor…' : 'Evet, sil' }}
+                          </button>
+                          <button type="button" class="btn btn-quiet btn-small" (click)="cancelDelete()">Vazgeç</button>
+                        </span>
+                      } @else {
+                        @if (!item.paidDate) {
+                          <button
+                            type="button"
+                            class="btn btn-quiet btn-small"
+                            [attr.aria-label]="'Ödendi olarak işaretle: ' + item.number"
+                            (click)="askPay(item)"
+                          >
+                            Ödendi
+                          </button>
+                        }
+                        <button
+                          type="button"
+                          class="btn btn-quiet btn-small"
+                          [attr.aria-label]="'Sil: ' + item.number"
+                          (click)="askDelete(item.id)"
+                        >
+                          Sil
+                        </button>
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+
+  @if (result(); as data) {
+    <nav class="pager" aria-label="Sayfalama">
+      <span aria-live="polite">{{ formatCount(data.totalCount) }} fatura</span>
+      <button type="button" class="btn btn-quiet btn-small" [disabled]="page() <= 1" (click)="goToPage(page() - 1)">
+        Önceki
+      </button>
+      <span>Sayfa {{ formatCount(page()) }} / {{ formatCount(pages()) }}</span>
+      <button type="button" class="btn btn-quiet btn-small" [disabled]="page() >= pages()" (click)="goToPage(page() + 1)">
+        Sonraki
+      </button>
+    </nav>
+  }
+</section>

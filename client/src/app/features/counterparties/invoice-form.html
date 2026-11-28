@@ -1,0 +1,58 @@
+<form class="panel" [formGroup]="form" (ngSubmit)="submit()" novalidate aria-labelledby="new-invoice-title">
+  <h2 id="new-invoice-title">Yeni fatura</h2>
+
+  @if (message(); as text) {
+    <p class="alert" role="alert">{{ text }}</p>
+  }
+
+  <div class="field-grid">
+    <div class="field">
+      <label for="inv-counterparty">Müşteri / tedarikçi</label>
+      <select id="inv-counterparty" formControlName="counterpartyId">
+        <option value="" disabled>Seçin</option>
+        @for (c of counterparties(); track c.id) {
+          <option [value]="c.id">{{ c.name }} ({{ kindLabels[c.kind] }})</option>
+        }
+      </select>
+      <app-field-error [control]="form.controls.counterpartyId" />
+    </div>
+
+    <div class="field">
+      <label for="inv-number">Fatura numarası</label>
+      <input id="inv-number" type="text" formControlName="number" maxlength="50" autocomplete="off" />
+      <app-field-error [control]="form.controls.number" />
+    </div>
+
+    <div class="field">
+      <label for="inv-amount">Tutar</label>
+      <input id="inv-amount" type="number" step="0.01" min="0.01" inputmode="decimal" formControlName="amount" />
+      <app-field-error [control]="form.controls.amount" />
+    </div>
+
+    <div class="field">
+      <label for="inv-currency">Para birimi</label>
+      <select id="inv-currency" formControlName="currency">
+        @for (code of currencies; track code) {
+          <option [value]="code">{{ code }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="inv-issue">Fatura tarihi</label>
+      <input id="inv-issue" type="date" formControlName="issueDate" />
+      <app-field-error [control]="form.controls.issueDate" />
+    </div>
+
+    <div class="field">
+      <label for="inv-due">Vade tarihi</label>
+      <input id="inv-due" type="date" formControlName="dueDate" />
+      <app-field-error [control]="form.controls.dueDate" />
+    </div>
+  </div>
+
+  <div class="row-actions">
+    <button class="btn" type="submit" [disabled]="busy()">{{ busy() ? 'Kaydediliyor…' : 'Kaydet' }}</button>
+    <button class="btn btn-quiet" type="button" (click)="cancelled.emit()">Vazgeç</button>
+  </div>
+</form>

@@ -1,5 +1,5 @@
-import { FormControl } from '@angular/forms';
-import { maxTwoDecimals, notFutureDate, taxNumber } from './validators';
+import { FormControl, FormGroup } from '@angular/forms';
+import { maxTwoDecimals, nonNegative, notBeforeSibling, notFutureDate, taxNumber } from './validators';
 
 describe('validators', () => {
   it('maxTwoDecimals accepts cents and rejects a third decimal', () => {
@@ -25,5 +25,23 @@ describe('validators', () => {
     expect(taxNumber(new FormControl('123456789'))).toEqual({ taxNumber: true });
     expect(taxNumber(new FormControl('123456789012'))).toEqual({ taxNumber: true });
     expect(taxNumber(new FormControl('12345abcde'))).toEqual({ taxNumber: true });
+  });
+
+  it('nonNegative allows zero but not below', () => {
+    expect(nonNegative(new FormControl(0))).toBeNull();
+    expect(nonNegative(new FormControl(null))).toBeNull();
+    expect(nonNegative(new FormControl(-0.01))).toEqual({ negative: true });
+  });
+
+  it('notBeforeSibling compares ISO dates and ignores empty values', () => {
+    const group = new FormGroup({
+      start: new FormControl('2026-12-10'),
+      end: new FormControl('', notBeforeSibling('start', 'endBeforeStart')),
+    });
+    expect(group.controls.end.errors).toBeNull();
+    group.controls.end.setValue('2026-12-01');
+    expect(group.controls.end.errors).toEqual({ endBeforeStart: true });
+    group.controls.end.setValue('2026-12-10');
+    expect(group.controls.end.errors).toBeNull();
   });
 });

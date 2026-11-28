@@ -1,0 +1,154 @@
+<div class="page-head">
+  <div>
+    <h1>Müşteriler ve tedarikçiler</h1>
+    <p class="muted">
+      Faturaları hangi firmayla kestiğinizi ya da aldığınızı buradan yönetin.
+      <a routerLink="/faturalar">Faturalara git</a>
+    </p>
+  </div>
+  @if (auth.isManager() && !showForm()) {
+    <button class="btn" type="button" (click)="openForm()">Yeni kayıt</button>
+  }
+</div>
+
+@if (notice(); as text) {
+  <p class="notice" role="status">{{ text }}</p>
+}
+@if (deleteError(); as text) {
+  <p class="alert" role="alert">{{ text }}</p>
+}
+
+@if (showForm() && auth.isManager()) {
+  <form class="panel" [formGroup]="form" (ngSubmit)="submit()" novalidate aria-labelledby="cp-form-title">
+    <h2 id="cp-form-title">Yeni müşteri veya tedarikçi</h2>
+    @if (formMessage(); as text) {
+      <p class="alert" role="alert">{{ text }}</p>
+    }
+    <div class="field-grid">
+      <div class="field">
+        <label for="cp-name">Firma adı</label>
+        <input id="cp-name" type="text" formControlName="name" maxlength="200" autocomplete="off" />
+        <app-field-error [control]="form.controls.name" />
+      </div>
+      <div class="field">
+        <label for="cp-kind">Tür</label>
+        <select id="cp-kind" formControlName="kind">
+          <option value="Customer">{{ kindLabels.Customer }}</option>
+          <option value="Supplier">{{ kindLabels.Supplier }}</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="cp-tax">Vergi numarası (isteğe bağlı)</label>
+        <input
+          id="cp-tax"
+          type="text"
+          inputmode="numeric"
+          maxlength="11"
+          formControlName="taxNumber"
+          autocomplete="off"
+        />
+        <app-field-error [control]="form.controls.taxNumber" />
+      </div>
+    </div>
+    <div class="row-actions">
+      <button class="btn" type="submit" [disabled]="busy()">{{ busy() ? 'Kaydediliyor…' : 'Kaydet' }}</button>
+      <button class="btn btn-quiet" type="button" (click)="closeForm()">Vazgeç</button>
+    </div>
+  </form>
+}
+
+<section class="panel" aria-labelledby="cp-list-title" [attr.aria-busy]="state() === 'loading'">
+  <div class="page-head">
+    <h2 id="cp-list-title">Kayıtlar</h2>
+    <div class="field inline-filter">
+      <label for="cp-filter">Türe göre</label>
+      <select id="cp-filter" [value]="kindFilter()" (change)="onKindFilter($event)">
+        <option value="">Tümü</option>
+        <option value="Customer">{{ kindLabels.Customer }}</option>
+        <option value="Supplier">{{ kindLabels.Supplier }}</option>
+      </select>
+    </div>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <p class="muted" role="status">Kayıtlar yükleniyor…</p>
+    }
+    @case ('error') {
+      <div class="state-row alert" role="alert">
+        <span>Kayıtlar şu anda alınamadı.</span>
+        <button class="btn btn-quiet" type="button" (click)="load()">Tekrar dene</button>
+      </div>
+    }
+    @case ('empty') {
+      <p class="muted">
+        @if (kindFilter()) {
+          Bu türde kayıt yok.
+        } @else {
+          Henüz müşteri veya tedarikçi yok.
+        }
+      </p>
+    }
+    @case ('ready') {
+      <div class="table-wrap">
+        <table>
+          <caption class="sr-only">
+            Müşteriler ve tedarikçiler
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Firma</th>
+              <th scope="col">Tür</th>
+              <th scope="col">Vergi no</th>
+              <th scope="col">Açık fatura</th>
+              <th scope="col">Ödeme alışkanlığı</th>
+              @if (auth.isManager()) {
+                <th scope="col"><span class="sr-only">İşlemler</span></th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of items(); track item.id) {
+              <tr>
+                <td class="desc">{{ item.name }}</td>
+                <td>
+                  <span class="badge badge-info">{{ kindLabels[item.kind] }}</span>
+                </td>
+                <td>{{ item.taxNumber ?? '–' }}</td>
+                <td>{{ openCountText(item.openInvoiceCount) }}</td>
+                <td>{{ delayText(item.averageDelayDays, item.kind) }}</td>
+                @if (auth.isManager()) {
+                  <td class="row-actions">
+                    @if (confirmingId() === item.id) {
+                      <span class="confirm" role="group" aria-label="Silme onayı">
+                        <span>Silinsin mi?</span>
+                        <button
+                          type="button"
+                          class="btn btn-danger btn-small"
+                          [disabled]="deletingId() === item.id"
+                          (click)="confirmDelete(item)"
+                        >
+                          {{ deletingId() === item.id ? 'Siliniyor…' : 'Evet, sil' }}
+                        </button>
+                        <button type="button" class="btn btn-quiet btn-small" (click)="cancelDelete()">Vazgeç</button>
+                      </span>
+                    } @else {
+                      <button
+                        type="button"
+                        class="btn btn-quiet btn-small"
+                        [attr.aria-label]="'Sil: ' + item.name"
+                        (click)="askDelete(item.id)"
+                      >
+                        Sil
+                      </button>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>

@@ -21,3 +21,18 @@ export const taxNumber: ValidatorFn = (control: AbstractControl): ValidationErro
   const value = ((control.value as string | null) ?? '').trim();
   return value === '' || /^(\d{10}|\d{11})$/.test(value) ? null : { taxNumber: true };
 };
+
+/** Zero is fine (a buffer of 0), negatives are not. */
+export const nonNegative: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
+  const value = control.value;
+  return typeof value === 'number' && value < 0 ? { negative: true } : null;
+};
+
+/** This date must not precede a sibling date control; empty values are left to `required`. */
+export function notBeforeSibling(siblingName: string, errorKey: string): ValidatorFn {
+  return (control: AbstractControl): ValidationErrors | null => {
+    const value = control.value as string | null;
+    const other = control.parent?.get(siblingName)?.value as string | null | undefined;
+    return value && other && value < other ? { [errorKey]: true } : null;
+  };
+}
