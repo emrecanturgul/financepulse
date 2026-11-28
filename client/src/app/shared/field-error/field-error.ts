@@ -37,6 +37,10 @@ export class FieldError {
     if (errors['min']) return 'Tutar sıfırdan büyük olmalıdır.';
     if (errors['decimals']) return 'Tutar en fazla 2 ondalık basamak içerebilir.';
     if (errors['futureDate']) return 'Tarih bugünden sonra olamaz.';
+    if (errors['negative']) return 'Değer sıfırdan küçük olamaz.';
+    if (errors['endBeforeStart']) return 'Bitiş tarihi başlangıç tarihinden önce olamaz.';
+    if (errors['dueBeforeIssue']) return 'Vade tarihi fatura tarihinden önce olamaz.';
+    if (errors['paidBeforeIssue']) return 'Ödeme tarihi fatura tarihinden önce olamaz.';
     if (errors['taxNumber']) return 'Vergi numarası 10 (VKN) ya da 11 (TCKN) haneli olmalıdır.';
     return 'Geçersiz değer.';
   });
