@@ -73,7 +73,7 @@ public sealed class PlannedCashFlow
     {
         var last = EndDate is { } end && end < to ? end : to;
 
-        for (var index = 0; ; index++)
+        for (var index = FirstIndexNear(from); ; index++)
         {
             var date = NthOccurrence(index);
             if (date is null || date > last)
@@ -82,6 +82,22 @@ public sealed class PlannedCashFlow
             if (date >= from)
                 yield return date.Value;
         }
+    }
+
+    // Starts at (or just before) the window instead of the first occurrence, so the cost depends on the window size,
+    // not on how old the item is. The index returned here is dated on or before "from", so no occurrence is skipped.
+    private int FirstIndexNear(DateOnly from)
+    {
+        if (from <= StartDate)
+            return 0;
+
+        return Frequency switch
+        {
+            RecurrenceFrequency.Weekly => (from.DayNumber - StartDate.DayNumber) / 7,
+            RecurrenceFrequency.Monthly => Math.Max(0, (from.Year - StartDate.Year) * 12 + from.Month - StartDate.Month - 1),
+            RecurrenceFrequency.Yearly => Math.Max(0, from.Year - StartDate.Year - 1),
+            _ => 0,
+        };
     }
 
     private DateOnly? NthOccurrence(int index) => Frequency switch

@@ -160,4 +160,26 @@ public sealed class CashPlanningTests
     [Fact]
     public void Due_before_issue_is_rejected() =>
         Assert.Throws<ArgumentException>(() => NewInvoice(D(2026, 2, 1), D(2026, 1, 1)));
+
+    // Expansion starts near "from" instead of the first occurrence (S-11); it must give exactly what walking from the
+    // start gives, including the day-31 and 29-February fallbacks.
+    [Theory]
+    [InlineData(RecurrenceFrequency.Weekly)]
+    [InlineData(RecurrenceFrequency.Monthly)]
+    [InlineData(RecurrenceFrequency.Yearly)]
+    [InlineData(RecurrenceFrequency.Once)]
+    public void Expansion_from_a_late_window_matches_walking_from_the_start(RecurrenceFrequency frequency)
+    {
+        foreach (var start in new[] { D(2001, 1, 31), D(2004, 2, 29), D(2010, 6, 15) })
+        {
+            var plan = Plan(frequency, start);
+            var all = plan.OccurrencesBetween(start, D(2031, 12, 31)).ToList();
+
+            for (var from = D(2026, 1, 1); from <= D(2027, 3, 1); from = from.AddDays(1))
+            {
+                var to = from.AddDays(40);
+                Assert.Equal(all.Where(d => d >= from && d <= to), plan.OccurrencesBetween(from, to));
+            }
+        }
+    }
 }
