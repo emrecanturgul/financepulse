@@ -11,6 +11,8 @@ export interface RateChange {
 export interface RateCardData {
   currency: FxCurrency;
   rate: ExchangeRate;
+  /** Last published rate before this one; kept so a live update can recompute the change. */
+  previous: ExchangeRate | null;
   change: RateChange | null;
 }
 
