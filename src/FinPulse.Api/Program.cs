@@ -171,6 +171,7 @@ try
     app.MapExchangeRateEndpoints();
     app.MapFxPositionEndpoints();
     app.MapReportEndpoints();
+    app.MapBudgetEndpoints();
 
     app.Run();
 }
