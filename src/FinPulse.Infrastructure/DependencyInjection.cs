@@ -1,6 +1,7 @@
 using FinPulse.Application.Abstractions;
 using FinPulse.Application.Abstractions.Authentication;
 using FinPulse.Application.Abstractions.ExchangeRates;
+using FinPulse.Application.Abstractions.Inflation;
 using FinPulse.Infrastructure.Authentication;
 using FinPulse.Infrastructure.Caching;
 using FinPulse.Infrastructure.ExchangeRates;
@@ -8,6 +9,7 @@ using FinPulse.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Http.Resilience;
 using StackExchange.Redis;
 
 namespace FinPulse.Infrastructure;
@@ -46,7 +48,10 @@ public static class DependencyInjection
         AddCurrentRateCache(services, redisConnectionString);
 
         if (ratesOptions.BackgroundRefreshEnabled)
+        {
             services.AddHostedService<ExchangeRateRefreshService>();
+            services.AddHostedService<CpiRefreshService>();
+        }
 
         // Options are bound by the host (Security:LoginThrottle); defaults apply when the section is missing.
         services.AddMemoryCache();
@@ -58,26 +63,31 @@ public static class DependencyInjection
 
     private static void AddExchangeRateSource(IServiceCollection services, EvdsOptions options, ExchangeRatesOptions ratesOptions)
     {
+        // CPI has no simulation, so the EVDS options and the CPI client exist in every environment; without an API key the CPI job just skips.
+        services.AddSingleton(options);
+        services.AddHttpClient<ICpiSource, EvdsCpiSource>(client => client.BaseAddress = new Uri(options.BaseUrl))
+            .AddStandardResilienceHandler(ConfigureEvdsResilience);
+
         if (ratesOptions.Source == ExchangeRateSourceKind.Simulated)
         {
             services.AddSingleton<IExchangeRateSource, SimulatedExchangeRateSource>();
             return;
         }
 
-        services.AddSingleton(options);
-
         services.AddHttpClient<IExchangeRateSource, EvdsExchangeRateSource>(client => client.BaseAddress = new Uri(options.BaseUrl))
-            // Standard pipeline: retry with exponential backoff and jitter, per-attempt and total timeouts, circuit breaker.
-            .AddStandardResilienceHandler(resilience =>
-            {
-                resilience.Retry.MaxRetryAttempts = 3;
-                resilience.Retry.Delay = TimeSpan.FromSeconds(2);
-                resilience.AttemptTimeout.Timeout = TimeSpan.FromSeconds(20);
-                // Must cover all attempts plus backoff, otherwise the total timeout would cut retries short.
-                resilience.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(90);
-                // Validation requires the sampling window to be at least twice the attempt timeout.
-                resilience.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
-            });
+            .AddStandardResilienceHandler(ConfigureEvdsResilience);
+    }
+
+    // Standard pipeline: retry with exponential backoff and jitter, per-attempt and total timeouts, circuit breaker.
+    private static void ConfigureEvdsResilience(HttpStandardResilienceOptions resilience)
+    {
+        resilience.Retry.MaxRetryAttempts = 3;
+        resilience.Retry.Delay = TimeSpan.FromSeconds(2);
+        resilience.AttemptTimeout.Timeout = TimeSpan.FromSeconds(20);
+        // Must cover all attempts plus backoff, otherwise the total timeout would cut retries short.
+        resilience.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(90);
+        // Validation requires the sampling window to be at least twice the attempt timeout.
+        resilience.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
     }
 
     private static void AddCurrentRateCache(IServiceCollection services, string? redisConnectionString)

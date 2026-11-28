@@ -21,6 +21,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Budget> Budgets => Set<Budget>();
     public DbSet<Counterparty> Counterparties => Set<Counterparty>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<CpiIndexValue> CpiIndexValues => Set<CpiIndexValue>();
 
     // Check-then-insert in the handlers gives a friendly 409 in the normal case; this catches the race where two
     // requests pass the check at the same moment and the unique index rejects the second one (otherwise a 500).

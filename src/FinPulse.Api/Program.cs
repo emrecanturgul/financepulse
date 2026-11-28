@@ -170,6 +170,7 @@ try
     app.MapCategoryEndpoints();
     app.MapTransactionEndpoints();
     app.MapExchangeRateEndpoints();
+    app.MapCpiEndpoints();
     app.MapFxPositionEndpoints();
     app.MapReportEndpoints();
     app.MapBudgetEndpoints();
