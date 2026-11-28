@@ -1,0 +1,66 @@
+.month-picker {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+
+  input {
+    padding: 0.4rem 0.6rem;
+    font: inherit;
+    color: inherit;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.4rem;
+  }
+}
+
+.total {
+  margin: 0 0 1rem;
+}
+
+.usage-list {
+  display: grid;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.bar {
+  height: 0.75rem;
+  margin: 0.4rem 0;
+  overflow: hidden;
+  background: var(--hover);
+  border-radius: 999px;
+}
+
+.fill {
+  height: 100%;
+  background: var(--ok);
+  border-radius: 999px;
+
+  &.warn {
+    background: #b45f06;
+  }
+
+  &.over {
+    background: var(--danger);
+  }
+}
+
+.usage-numbers {
+  margin: 0 0 0.4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.over-text {
+  font-weight: 600;
+  color: var(--danger);
+}
