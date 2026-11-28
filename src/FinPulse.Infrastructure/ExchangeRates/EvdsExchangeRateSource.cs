@@ -25,7 +25,7 @@ internal sealed class EvdsExchangeRateSource(HttpClient httpClient, EvdsOptions 
         var buyingSeries = $"TP.DK.{currency}.A.YTL";
         var sellingSeries = $"TP.DK.{currency}.S.YTL";
 
-        var url = $"service/evds/series={buyingSeries}-{sellingSeries}"
+        var url = $"series={buyingSeries}-{sellingSeries}"
             + $"&startDate={from.ToString(DateFormat, CultureInfo.InvariantCulture)}"
             + $"&endDate={to.ToString(DateFormat, CultureInfo.InvariantCulture)}&type=json";
 
