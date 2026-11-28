@@ -1,6 +1,7 @@
 using FinPulse.Application.Abstractions;
 using FinPulse.Application.Abstractions.Authentication;
 using FinPulse.Application.Abstractions.Messaging;
+using FinPulse.Application.Common;
 using FinPulse.Application.Exceptions;
 using FluentValidation;
 using FluentValidation.Results;
@@ -13,7 +14,7 @@ internal sealed class GetUpcomingCashFlowsQueryHandler(IAppDbContext db, ICurren
 {
     public async Task<IReadOnlyList<UpcomingCashFlowResponse>> Handle(GetUpcomingCashFlowsQuery request, CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var today = timeProvider.GetTurkeyToday();
         // Not named "from"/"to": "from" is a keyword inside LINQ query syntax.
         var windowStart = request.From ?? today;
         var windowEnd = request.To ?? windowStart.AddDays(GetUpcomingCashFlowsQuery.DefaultDays);

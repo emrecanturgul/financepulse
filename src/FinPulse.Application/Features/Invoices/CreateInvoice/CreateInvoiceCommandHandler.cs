@@ -1,6 +1,7 @@
 using FinPulse.Application.Abstractions;
 using FinPulse.Application.Abstractions.Authentication;
 using FinPulse.Application.Abstractions.Messaging;
+using FinPulse.Application.Common;
 using FinPulse.Application.Exceptions;
 using FinPulse.Domain.Entities;
 using FinPulse.Domain.ValueObjects;
@@ -31,7 +32,7 @@ internal sealed class CreateInvoiceCommandHandler(IAppDbContext db, ICurrentUser
         db.Invoices.Add(invoice);
         await db.SaveChangesAsync(cancellationToken);
 
-        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var today = timeProvider.GetTurkeyToday();
         return InvoiceResponse.From(invoice, counterparty.Name, counterparty.Kind, today);
     }
 }
