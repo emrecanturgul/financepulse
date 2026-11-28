@@ -4,6 +4,8 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FxPosition } from '../../core/api/fx-positions-api.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { RealtimeService } from '../../core/realtime/realtime.service';
+import { FakeRealtime } from '../../core/realtime/realtime.testing';
 import { FxPositionPage } from './fx-position-page';
 
 const position = (id: string, over: Partial<FxPosition> = {}): FxPosition => ({
@@ -29,13 +31,16 @@ const summaryBody = {
 
 describe('FxPositionPage', () => {
   let http: HttpTestingController;
+  let realtime: FakeRealtime;
 
   function create(manager: boolean) {
+    realtime = new FakeRealtime();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { isManager: signal(manager) } },
+        { provide: RealtimeService, useValue: realtime },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -151,5 +156,38 @@ describe('FxPositionPage', () => {
     list().flush([position('p1')]);
     fixture.detectChanges();
     expect(root.querySelectorAll('tbody tr')).toHaveLength(1);
+  });
+
+  describe('live updates', () => {
+    const message = { publishedAt: new Date().toISOString(), rates: [] };
+
+    function loaded() {
+      const view = create(false);
+      sum().flush(summaryBody);
+      list().flush([position('p1')]);
+      view.fixture.detectChanges();
+      return view;
+    }
+
+    it('refetches summary and list on ratesUpdated and shows the new TRY values in place', () => {
+      const { fixture, root } = loaded();
+      realtime.rates.next(message);
+      fixture.detectChanges();
+      // No loading flash: the old total is still on screen.
+      expect(text(root)).toContain('32.000');
+
+      sum().flush({ ...summaryBody, totalNetTry: -48000 });
+      list().flush([position('p1', { valueTry: 60000, rateUsed: 60 })]);
+      fixture.detectChanges();
+      expect(text(root)).toContain('48.000');
+      expect(text(root)).toContain('60.000');
+    });
+
+    it('refetches once after a reconnect', () => {
+      loaded();
+      realtime.reconnect.next();
+      sum().flush(summaryBody);
+      list().flush([position('p1')]);
+    });
   });
 });
