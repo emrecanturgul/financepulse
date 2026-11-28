@@ -120,7 +120,16 @@ public sealed class RatesUpdatedPublishTests(ApiFactory factory) : IAsyncLifetim
         _clock.Advance(TimeSpan.FromHours(24));
         await _cache.WaitForWritesAsync(4).WaitAsync(Timeout);
 
+        // The cache is written just before the push, so the second attempt may still be in flight.
+        await WaitForAsync(() => factory.Notifier.RatesCalls >= 2);
         Assert.Equal(2, factory.Notifier.RatesCalls);
+    }
+
+    private static async Task WaitForAsync(Func<bool> condition)
+    {
+        using var cts = new CancellationTokenSource(Timeout);
+        while (!condition())
+            await Task.Delay(20, cts.Token);
     }
 
     // A constant price on every weekday of the requested range.
