@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { Injectable, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import { RealtimeHub } from './hub-factory';
