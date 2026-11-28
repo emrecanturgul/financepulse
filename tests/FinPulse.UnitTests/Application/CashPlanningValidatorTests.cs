@@ -12,13 +12,13 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FinPulse.UnitTests.Application;
 
-// Boundaries of the cash planning validators; "today" comes from a fixed clock late in the UTC day.
+// Boundaries of the cash planning validators; "today" comes from a fixed clock one minute before midnight in Türkiye.
 public sealed class CashPlanningValidatorTests : IDisposable
 {
     private static readonly DateOnly Today = new(2026, 3, 10);
 
     private readonly ServiceProvider _provider = TestServices.Build(
-        timeProvider: new ManualTimeProvider(new DateTimeOffset(2026, 3, 10, 23, 59, 0, TimeSpan.Zero)));
+        timeProvider: new ManualTimeProvider(new DateTimeOffset(2026, 3, 10, 20, 59, 0, TimeSpan.Zero)));
     private readonly IServiceScope _scope;
 
     public CashPlanningValidatorTests() => _scope = _provider.CreateScope();
@@ -124,10 +124,11 @@ public sealed class CashPlanningValidatorTests : IDisposable
     }
 
     [Fact]
-    public void Missing_month_resolves_to_the_first_day_of_the_current_utc_month()
+    public void Missing_month_resolves_to_the_first_day_of_the_current_month_in_Türkiye()
     {
+        // 23:00 UTC on 30 November is already 1 December in Türkiye.
         var month = MonthText.ResolveOrCurrent(null, new ManualTimeProvider(new DateTimeOffset(2026, 11, 30, 23, 0, 0, TimeSpan.Zero)));
 
-        Assert.Equal(new DateOnly(2026, 11, 1), month);
+        Assert.Equal(new DateOnly(2026, 12, 1), month);
     }
 }
