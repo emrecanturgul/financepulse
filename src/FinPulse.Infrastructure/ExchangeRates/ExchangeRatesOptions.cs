@@ -40,7 +40,9 @@ public sealed class ExchangeRatesOptions
     public int DemoTickSeconds { get; set; }
 
     // The ticker rewrites stored rates, so only a development host may enable it.
-    public void Validate(bool demoTickAllowed = false)
+    public void Validate() => Validate(demoTickAllowed: false);
+
+    public void Validate(bool demoTickAllowed)
     {
         if (DemoTickSeconds is < 0 or > 3600)
             throw new InvalidOperationException("ExchangeRates:DemoTickSeconds must be between 0 and 3600.");

@@ -71,4 +71,39 @@ public sealed class ExchangeRatesOptionsTests
         Assert.Throws<InvalidOperationException>(() =>
             TestServices.Build(ratesOptions: new ExchangeRatesOptions { RecentDays = 0 }));
     }
+
+    [Fact]
+    public void Demo_tick_defaults_to_off_and_is_valid_everywhere()
+    {
+        Assert.Equal(0, new ExchangeRatesOptions().DemoTickSeconds);
+        new ExchangeRatesOptions().Validate(demoTickAllowed: false);
+    }
+
+    [Fact]
+    public void Demo_tick_is_accepted_in_development()
+    {
+        new ExchangeRatesOptions { DemoTickSeconds = 15 }.Validate(demoTickAllowed: true);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(15)]
+    [InlineData(3600)]
+    public void Non_zero_demo_tick_is_refused_outside_development(int seconds)
+    {
+        var options = new ExchangeRatesOptions { DemoTickSeconds = seconds };
+
+        Assert.Throws<InvalidOperationException>(() => options.Validate());
+        Assert.Throws<InvalidOperationException>(() => options.Validate(demoTickAllowed: false));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(3601)]
+    public void Demo_tick_outside_0_to_3600_is_rejected_even_in_development(int seconds)
+    {
+        var options = new ExchangeRatesOptions { DemoTickSeconds = seconds };
+
+        Assert.Throws<InvalidOperationException>(() => options.Validate(demoTickAllowed: true));
+    }
 }
