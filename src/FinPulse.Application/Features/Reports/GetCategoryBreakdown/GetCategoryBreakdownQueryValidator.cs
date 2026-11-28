@@ -1,3 +1,4 @@
+using FinPulse.Application.Common;
 using FluentValidation;
 
 namespace FinPulse.Application.Features.Reports.GetCategoryBreakdown;
@@ -15,7 +16,7 @@ internal sealed class GetCategoryBreakdownQueryValidator : AbstractValidator<Get
         // Checked on the resolved range, so a lone `from` or `to` is validated against the defaults too.
         RuleFor(x => x).Custom((query, context) =>
         {
-            var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+            var today = timeProvider.GetTurkeyToday();
             var (from, to) = ReportPeriod.Resolve(query.From, query.To, today);
             if (to < from)
                 context.AddFailure("To", "Bitiş tarihi başlangıç tarihinden önce olamaz.");

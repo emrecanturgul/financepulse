@@ -1,6 +1,7 @@
 using FinPulse.Application.Abstractions;
 using FinPulse.Application.Abstractions.Authentication;
 using FinPulse.Application.Abstractions.Messaging;
+using FinPulse.Application.Common;
 using FinPulse.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,7 +14,7 @@ internal sealed class GetCategoryBreakdownQueryHandler(IAppDbContext db, ICurren
 
     public async Task<CategoryBreakdownResponse> Handle(GetCategoryBreakdownQuery request, CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var today = timeProvider.GetTurkeyToday();
         var (rangeFrom, rangeTo) = ReportPeriod.Resolve(request.From, request.To, today);
         var type = request.Type ?? CategoryType.Expense;
         ReportValuationParser.TryParse(request.Valuation, out var valuation);

@@ -1,5 +1,6 @@
 using FinPulse.Application.Abstractions;
 using FinPulse.Application.Abstractions.Messaging;
+using FinPulse.Application.Common;
 using FinPulse.Application.Features.ExchangeRates;
 using FinPulse.Application.Features.ExchangeRates.ImportExchangeRates;
 using Microsoft.EntityFrameworkCore;
@@ -52,7 +53,7 @@ internal sealed class ExchangeRateRefreshService(
             var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
             var dispatcher = scope.ServiceProvider.GetRequiredService<IDispatcher>();
 
-            var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+            var today = timeProvider.GetTurkeyToday();
             var isEmpty = !await db.ExchangeRates.AnyAsync(cancellationToken);
 
             // An empty database gets the whole history window once; afterwards only the last few days are re-checked.
