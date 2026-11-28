@@ -1,3 +1,4 @@
+using FinPulse.Application.Common;
 using FluentValidation;
 
 namespace FinPulse.Application.Features.CashPlanning.UpdateCashPosition;
@@ -11,7 +12,7 @@ internal sealed class UpdateCashPositionCommandValidator : AbstractValidator<Upd
         RuleFor(x => x.OpeningBalanceDate)
             .NotEmpty()
             // A balance is something already seen in the bank, so it cannot be dated in the future.
-            .Must(date => date <= DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime))
+            .Must(date => date <= timeProvider.GetTurkeyToday())
             .WithMessage("Bakiye tarihi gelecekte olamaz.")
             .WithName("Bakiye tarihi");
         RuleFor(x => x.MinimumCashBuffer).GreaterThanOrEqualTo(0).PrecisionScale(18, 2, ignoreTrailingZeros: true)

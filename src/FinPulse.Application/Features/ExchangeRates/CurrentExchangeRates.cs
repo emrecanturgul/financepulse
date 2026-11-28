@@ -1,4 +1,5 @@
 using FinPulse.Application.Abstractions.ExchangeRates;
+using FinPulse.Application.Common;
 using FinPulse.Domain.ValueObjects;
 
 namespace FinPulse.Application.Features.ExchangeRates;
@@ -43,7 +44,7 @@ public sealed class CurrentExchangeRates(ICurrentRateCache cache, ExchangeRateLo
 
     private async Task<ExchangeRateResponse?> LoadFromDatabaseAsync(CurrencyCode currency, CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var today = timeProvider.GetTurkeyToday();
         var rate = await lookup.FindOnOrBeforeAsync(currency, today, cancellationToken);
         return rate is null ? null : ExchangeRateResponse.From(rate);
     }

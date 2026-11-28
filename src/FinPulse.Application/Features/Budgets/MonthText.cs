@@ -1,4 +1,5 @@
 using System.Globalization;
+using FinPulse.Application.Common;
 
 namespace FinPulse.Application.Features.Budgets;
 
@@ -20,7 +21,7 @@ public static class MonthText
         if (TryParse(text, out var parsed))
             return parsed;
 
-        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var today = timeProvider.GetTurkeyToday();
         return new DateOnly(today.Year, today.Month, 1);
     }
 }

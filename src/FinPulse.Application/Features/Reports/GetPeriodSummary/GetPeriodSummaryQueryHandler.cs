@@ -1,6 +1,7 @@
 using FinPulse.Application.Abstractions;
 using FinPulse.Application.Abstractions.Authentication;
 using FinPulse.Application.Abstractions.Messaging;
+using FinPulse.Application.Common;
 using FinPulse.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,7 +12,7 @@ internal sealed class GetPeriodSummaryQueryHandler(IAppDbContext db, ICurrentUse
 {
     public async Task<PeriodSummaryResponse> Handle(GetPeriodSummaryQuery request, CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var today = timeProvider.GetTurkeyToday();
         var (rangeFrom, rangeTo) = ReportPeriod.Resolve(request.From, request.To, today);
         PeriodGroupingParser.TryParse(request.GroupBy, out var groupBy);
 

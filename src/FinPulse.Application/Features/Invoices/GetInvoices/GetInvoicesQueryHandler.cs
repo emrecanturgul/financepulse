@@ -13,7 +13,7 @@ internal sealed class GetInvoicesQueryHandler(IAppDbContext db, ICurrentUser cur
     {
         var page = request.Page ?? 1;
         var pageSize = request.PageSize ?? GetInvoicesQuery.DefaultPageSize;
-        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var today = timeProvider.GetTurkeyToday();
 
         // The company filter comes first and is never optional; the (CompanyId, DueDate) index serves it.
         var query =
