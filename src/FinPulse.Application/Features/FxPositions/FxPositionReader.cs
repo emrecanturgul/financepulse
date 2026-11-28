@@ -1,5 +1,6 @@
 using FinPulse.Application.Abstractions;
 using FinPulse.Application.Abstractions.Authentication;
+using FinPulse.Application.Common;
 using FinPulse.Application.Features.ExchangeRates;
 using FinPulse.Domain.Entities;
 using FinPulse.Domain.ValueObjects;
@@ -31,7 +32,7 @@ public sealed class FxPositionReader(
         return FxPositionValuation.Value(position, rate);
     }
 
-    private DateOnly Today() => DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+    private DateOnly Today() => timeProvider.GetTurkeyToday();
 
     private async Task<(List<FxPosition> Positions, Dictionary<CurrencyCode, ExchangeRate> Rates)> LoadAsync(
         CancellationToken cancellationToken)

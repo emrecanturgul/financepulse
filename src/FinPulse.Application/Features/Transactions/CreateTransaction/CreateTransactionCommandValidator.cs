@@ -1,3 +1,4 @@
+using FinPulse.Application.Common;
 using FluentValidation;
 
 namespace FinPulse.Application.Features.Transactions.CreateTransaction;
@@ -10,7 +11,7 @@ internal sealed class CreateTransactionCommandValidator : AbstractValidator<Crea
         RuleFor(x => x.Date)
             .NotEmpty()
             // A future date would need a future rate; planned payments are a separate feature (task 39b).
-            .Must(date => date <= DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime))
+            .Must(date => date <= timeProvider.GetTurkeyToday())
             .WithMessage("İşlem tarihi gelecekte olamaz.")
             .WithName("Tarih");
         RuleFor(x => x.Amount).GreaterThan(0).PrecisionScale(18, 2, ignoreTrailingZeros: true).WithName("Tutar");
