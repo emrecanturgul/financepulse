@@ -7,7 +7,10 @@ public sealed record CategoryBreakdownResponse(
     DateOnly To,
     CategoryType Type,
     decimal Total,
-    IReadOnlyList<CategoryBreakdownItem> Items);
+    IReadOnlyList<CategoryBreakdownItem> Items,
+    string Valuation,
+    string? CpiBaseMonth,
+    IReadOnlyList<string> MonthsWithoutCpi);
 
 public sealed record CategoryBreakdownItem(
     Guid CategoryId,

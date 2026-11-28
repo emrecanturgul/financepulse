@@ -5,7 +5,10 @@ public sealed record PeriodSummaryResponse(
     DateOnly To,
     string GroupBy,
     PeriodTotals Totals,
-    IReadOnlyList<PeriodBucket> Buckets);
+    IReadOnlyList<PeriodBucket> Buckets,
+    string Valuation,
+    string? CpiBaseMonth,
+    IReadOnlyList<string> MonthsWithoutCpi);
 
 public sealed record PeriodTotals(decimal Income, decimal Expense, decimal Net);
 

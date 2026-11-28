@@ -10,6 +10,10 @@ internal sealed class GetPeriodSummaryQueryValidator : AbstractValidator<GetPeri
             .Must(text => PeriodGroupingParser.TryParse(text, out _))
             .WithMessage("Gruplama month, week ya da day olmalıdır.").WithName("Gruplama");
 
+        RuleFor(x => x.Valuation)
+            .Must(text => ReportValuationParser.TryParse(text, out _))
+            .WithMessage("Değerleme nominal ya da real olmalıdır.").WithName("Değerleme");
+
         // Checked on the resolved range, so a lone `from` or `to` is validated against the defaults too.
         RuleFor(x => x).Custom((query, context) =>
         {
