@@ -1,0 +1,172 @@
+<div class="page-head">
+  <div>
+    <h1>Nakit takvimi</h1>
+    <p class="muted">Önceden bildiğiniz düzenli veya tek seferlik ödeme ve tahsilatlar.</p>
+  </div>
+  @if (auth.isManager() && !showForm()) {
+    <button class="btn" type="button" (click)="openForm()">Yeni planlı kalem</button>
+  }
+</div>
+
+@if (notice(); as text) {
+  <p class="notice" role="status">{{ text }}</p>
+}
+@if (deleteError(); as text) {
+  <p class="alert" role="alert">{{ text }}</p>
+}
+
+@if (showForm() && auth.isManager()) {
+  @if (categoriesLoaded() && categories().length === 0) {
+    <p class="alert" role="alert">
+      Planlı kalem eklemek için önce bir kategori gerekir.
+      <a routerLink="/ayarlar/kategoriler">Kategori ekleyin</a>.
+    </p>
+  }
+  <app-planned-flow-form [categories]="categories()" (created)="onCreated()" (cancelled)="showForm.set(false)" />
+}
+
+<section class="panel" aria-labelledby="upcoming-title" [attr.aria-busy]="upcomingState() === 'loading'">
+  <h2 id="upcoming-title">Önümüzdeki 90 gün</h2>
+  @switch (upcomingState()) {
+    @case ('loading') {
+      <p class="muted" role="status">Yaklaşan kalemler yükleniyor…</p>
+    }
+    @case ('error') {
+      <div class="state-row alert" role="alert">
+        <span>Yaklaşan kalemler şu anda alınamadı.</span>
+        <button class="btn btn-quiet" type="button" (click)="loadUpcoming()">Tekrar dene</button>
+      </div>
+    }
+    @case ('empty') {
+      <p class="muted">Önümüzdeki 90 günde planlı ödeme veya tahsilat yok.</p>
+    }
+    @case ('ready') {
+      @for (week of weeks(); track week.weekStart) {
+        <h3 class="week-title">{{ weekLabel(week) }}</h3>
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">
+              {{ weekLabel(week) }} haftasındaki planlı kalemler
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Tarih</th>
+                <th scope="col">Açıklama</th>
+                <th scope="col">Kategori</th>
+                <th scope="col">Tür</th>
+                <th scope="col" class="num">Tutar</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of week.items; track $index) {
+                <tr>
+                  <td>{{ formatShortDate(item.date) }}</td>
+                  <td class="desc">{{ item.description }}</td>
+                  <td>{{ item.categoryName }}</td>
+                  <td>
+                    <span class="badge" [class.badge-ok]="item.type === 'Income'" [class.badge-danger]="item.type === 'Expense'">
+                      {{ typeLabels[item.type] }}
+                    </span>
+                  </td>
+                  <td class="num">{{ formatMoney(item.amount, item.currency) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="help week-total">
+          Hafta toplamı:
+          @for (total of week.totals; track total.currency; let last = $last) {
+            gelir {{ formatMoney(total.income, total.currency) }}, gider
+            {{ formatMoney(total.expense, total.currency) }}{{ last ? '' : ';' }}
+          }
+        </p>
+      }
+    }
+  }
+</section>
+
+<section class="panel" aria-labelledby="flows-title" [attr.aria-busy]="flowsState() === 'loading'">
+  <h2 id="flows-title">Tüm planlı kalemler</h2>
+  @switch (flowsState()) {
+    @case ('loading') {
+      <p class="muted" role="status">Planlı kalemler yükleniyor…</p>
+    }
+    @case ('error') {
+      <div class="state-row alert" role="alert">
+        <span>Planlı kalemler şu anda alınamadı.</span>
+        <button class="btn btn-quiet" type="button" (click)="loadFlows()">Tekrar dene</button>
+      </div>
+    }
+    @case ('empty') {
+      <p class="muted">Henüz planlı kalem yok. Kira, maaş veya beklediğiniz bir tahsilat gibi kalemleri ekleyin.</p>
+    }
+    @case ('ready') {
+      <div class="table-wrap">
+        <table>
+          <caption class="sr-only">
+            Planlı kalemler
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Açıklama</th>
+              <th scope="col">Kategori</th>
+              <th scope="col">Tür</th>
+              <th scope="col">Sıklık</th>
+              <th scope="col">Başlangıç</th>
+              <th scope="col">Bitiş</th>
+              <th scope="col" class="num">Tutar</th>
+              @if (auth.isManager()) {
+                <th scope="col"><span class="sr-only">İşlemler</span></th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of flows(); track item.id) {
+              <tr>
+                <td class="desc">{{ item.description }}</td>
+                <td>{{ item.categoryName }}</td>
+                <td>
+                  <span class="badge" [class.badge-ok]="item.type === 'Income'" [class.badge-danger]="item.type === 'Expense'">
+                    {{ typeLabels[item.type] }}
+                  </span>
+                </td>
+                <td>{{ frequencyLabels[item.frequency] }}</td>
+                <td>{{ formatShortDate(item.startDate) }}</td>
+                <td>{{ item.endDate ? formatShortDate(item.endDate) : '–' }}</td>
+                <td class="num">{{ formatMoney(item.amount, item.currency) }}</td>
+                @if (auth.isManager()) {
+                  <td class="row-actions">
+                    @if (confirmingId() === item.id) {
+                      <span class="confirm" role="group" aria-label="Silme onayı">
+                        <span>Silinsin mi?</span>
+                        <button
+                          type="button"
+                          class="btn btn-danger btn-small"
+                          [disabled]="deletingId() === item.id"
+                          (click)="confirmDelete(item)"
+                        >
+                          {{ deletingId() === item.id ? 'Siliniyor…' : 'Evet, sil' }}
+                        </button>
+                        <button type="button" class="btn btn-quiet btn-small" (click)="cancelDelete()">Vazgeç</button>
+                      </span>
+                    } @else {
+                      <button
+                        type="button"
+                        class="btn btn-quiet btn-small"
+                        [attr.aria-label]="'Sil: ' + item.description"
+                        (click)="askDelete(item.id)"
+                      >
+                        Sil
+                      </button>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>
