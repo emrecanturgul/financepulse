@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using FinPulse.Application.Abstractions.Realtime;
 using FinPulse.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -33,6 +34,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public string LogDirectory => _logDirectory;
 
+    public TestRealtimeNotifier Notifier => Services.GetRequiredService<TestRealtimeNotifier>();
+
     // For harnesses that build their own service provider against the same database (background service, seeder).
     public string ConnectionString => _postgres.GetConnectionString();
 
@@ -65,6 +68,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Clock);
+
+            // Wrap the real SignalR notifier so tests can see and break what the app sends.
+            var real = services.Single(d => d.ServiceType == typeof(IRealtimeNotifier));
+            services.Remove(real);
+            services.AddSingleton(sp => new TestRealtimeNotifier((IRealtimeNotifier)ActivatorUtilities.CreateInstance(sp, real.ImplementationType!)));
+            services.AddSingleton<IRealtimeNotifier>(sp => sp.GetRequiredService<TestRealtimeNotifier>());
         });
     }
 
