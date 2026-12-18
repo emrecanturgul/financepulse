@@ -2,11 +2,12 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { catchError, of } from 'rxjs';
+import { Subscription, catchError, of } from 'rxjs';
 import { BudgetUsage, BudgetUsageItem, BudgetsApi } from '../../core/api/budgets-api.service';
 import { CategoriesApi, Category } from '../../core/api/categories-api.service';
 import { applyProblemDetails, problemMessage } from '../../core/api/problem-details';
 import { AuthService } from '../../core/auth/auth.service';
+import { RealtimeService } from '../../core/realtime/realtime.service';
 import { FieldError } from '../../shared/field-error/field-error';
 import { maxTwoDecimals } from '../../shared/validators';
 import { WidgetState } from '../../shared/widget-state';
@@ -32,7 +33,9 @@ import {
 export class BudgetPage implements OnInit {
   private readonly api = inject(BudgetsApi);
   private readonly categoriesApi = inject(CategoriesApi);
+  private readonly realtime = inject(RealtimeService);
   private readonly destroyRef = inject(DestroyRef);
+  private usageRequest: Subscription | null = null;
   protected readonly auth = inject(AuthService);
 
   protected readonly stateLabels = BUDGET_STATE_LABELS;
@@ -77,11 +80,18 @@ export class BudgetPage implements OnInit {
         this.categoriesLoaded.set(true);
       });
     this.load();
+    // Only an alert for the month on screen changes what is shown.
+    this.realtime.budgetThresholdCrossed$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((message) => {
+      if (message.month === this.month()) this.load(true);
+    });
+    this.realtime.reconnected$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load(true));
   }
 
-  protected load(): void {
-    this.state.set('loading');
-    this.api
+  /** Silent loads keep the current numbers on screen until the new ones arrive. */
+  protected load(silent = false): void {
+    this.usageRequest?.unsubscribe();
+    if (!silent || this.state() !== 'ready') this.state.set('loading');
+    this.usageRequest = this.api
       .usage(this.month())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -89,7 +99,9 @@ export class BudgetPage implements OnInit {
           this.usage.set(usage);
           this.state.set(usage.items.length === 0 ? 'empty' : 'ready');
         },
-        error: () => this.state.set('error'),
+        error: () => {
+          if (!silent || this.state() !== 'ready') this.state.set('error');
+        },
       });
   }
 

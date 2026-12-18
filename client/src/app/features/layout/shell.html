@@ -3,6 +3,7 @@
   @if (auth.currentUser(); as user) {
     <span class="company">{{ user.companyName }}</span>
     <span class="spacer"></span>
+    <app-connection-badge />
     <span class="who">{{ user.fullName }} · {{ roleLabels[user.role] }}</span>
     <button class="btn btn-quiet" type="button" (click)="logout()">Çıkış</button>
   }
@@ -36,3 +37,5 @@
     <router-outlet />
   </main>
 </div>
+
+<app-toast-host />

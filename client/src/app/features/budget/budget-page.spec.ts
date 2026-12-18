@@ -4,6 +4,8 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { RealtimeService } from '../../core/realtime/realtime.service';
+import { FakeRealtime } from '../../core/realtime/realtime.testing';
 import { BudgetPage } from './budget-page';
 import { currentMonth, shiftMonth } from './budget.logic';
 
@@ -24,15 +26,18 @@ const usage = (month: string) => ({
 
 describe('BudgetPage', () => {
   let http: HttpTestingController;
+  let realtime: FakeRealtime;
   const month = currentMonth();
 
   function create(manager: boolean) {
+    realtime = new FakeRealtime();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: AuthService, useValue: { isManager: signal(manager) } },
+        { provide: RealtimeService, useValue: realtime },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -138,5 +143,60 @@ describe('BudgetPage', () => {
     expect(root.querySelector('[role="alert"]')!.textContent).toContain('alınamadı');
     button(root, 'Tekrar dene')!.click();
     usageRequest().flush(usage(month));
+  });
+
+  describe('live updates', () => {
+    const crossed = (m: string) => ({
+      publishedAt: new Date().toISOString(),
+      budgetId: 'b1',
+      categoryId: 'c-out',
+      categoryName: 'Kira',
+      month: m,
+      threshold: 100 as const,
+      budget: 20000,
+      spent: 23000,
+      usage: 1.15,
+    });
+
+    function loaded() {
+      const view = create(false);
+      http.expectOne('/api/categories').flush(categories);
+      usageRequest().flush(usage(month));
+      view.fixture.detectChanges();
+      return view;
+    }
+
+    it('refetches usage quietly when the alert is for the month on screen', () => {
+      const { fixture, root } = loaded();
+      realtime.budget.next(crossed(month));
+      // The old numbers stay visible while the request runs.
+      fixture.detectChanges();
+      expect(root.querySelectorAll('.usage-list li')).toHaveLength(2);
+
+      usageRequest().flush({ ...usage(month), totalSpent: 41000 });
+      fixture.detectChanges();
+      expect(root.textContent!.replace(/\s/g, '')).toContain('₺41.000,00');
+    });
+
+    it('ignores an alert for another month', () => {
+      loaded();
+      realtime.budget.next(crossed(shiftMonth(month, -1)));
+      http.expectNone((r) => r.url === '/api/budgets/usage');
+    });
+
+    it('refetches once after a reconnect', () => {
+      loaded();
+      realtime.reconnect.next();
+      usageRequest().flush(usage(month));
+    });
+
+    it('keeps showing the numbers when a quiet refetch fails', () => {
+      const { fixture, root } = loaded();
+      realtime.budget.next(crossed(month));
+      usageRequest().flush(null, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(root.querySelectorAll('.usage-list li')).toHaveLength(2);
+      expect(root.querySelector('[role="alert"]')).toBeNull();
+    });
   });
 });

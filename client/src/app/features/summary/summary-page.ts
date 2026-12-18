@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, Wri
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { NgxEchartsDirective, provideEchartsCore } from 'ngx-echarts';
-import { Observable, forkJoin } from 'rxjs';
+import { Observable, Subscription, forkJoin } from 'rxjs';
 import { FxPosition, FxPositionsApi, FxSummary } from '../../core/api/fx-positions-api.service';
+import { RealtimeService } from '../../core/realtime/realtime.service';
 import { CategoryBreakdown, ReportsApi, SummaryReport } from '../../core/api/reports-api.service';
 import { echarts } from '../rates/echarts-setup';
 import { RateCards } from '../rates/rate-cards';
@@ -53,7 +54,9 @@ interface Kpi {
 export class SummaryPage implements OnInit {
   private readonly reports = inject(ReportsApi);
   private readonly fxApi = inject(FxPositionsApi);
+  private readonly realtime = inject(RealtimeService);
   private readonly destroyRef = inject(DestroyRef);
+  private fxRequest: Subscription | null = null;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly summary = signal<Load<SummaryReport>>({ status: 'loading' });
@@ -123,25 +126,41 @@ export class SummaryPage implements OnInit {
     this.loadSummary();
     this.loadBreakdown();
     this.loadFx();
+    // The FX widget is valued at the latest rates, so a new rate refetches it quietly.
+    this.realtime.ratesUpdated$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.loadFx(true));
+    // After a reconnect anything may have changed while the socket was down.
+    this.realtime.reconnected$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.loadSummary(true);
+      this.loadBreakdown(true);
+      this.loadFx(true);
+    });
   }
 
-  protected loadSummary(): void {
-    this.run(this.reports.summary(), this.summary);
+  protected loadSummary(silent = false): void {
+    this.run(this.reports.summary(), this.summary, silent);
   }
 
-  protected loadBreakdown(): void {
-    this.run(this.reports.categories(), this.breakdown);
+  protected loadBreakdown(silent = false): void {
+    this.run(this.reports.categories(), this.breakdown, silent);
   }
 
-  protected loadFx(): void {
-    this.run(forkJoin({ summary: this.fxApi.summary(), positions: this.fxApi.list() }), this.fx);
+  protected loadFx(silent = false): void {
+    this.fxRequest?.unsubscribe();
+    this.fxRequest = this.run(
+      forkJoin({ summary: this.fxApi.summary(), positions: this.fxApi.list() }),
+      this.fx,
+      silent,
+    );
   }
 
-  private run<T>(source: Observable<T>, target: WritableSignal<Load<T>>): void {
-    target.set({ status: 'loading' });
-    source.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+  /** A silent run keeps the current data on screen while loading and when the request fails. */
+  private run<T>(source: Observable<T>, target: WritableSignal<Load<T>>, silent = false): Subscription {
+    if (!silent || target().status !== 'ready') target.set({ status: 'loading' });
+    return source.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (data) => target.set({ status: 'ready', data }),
-      error: () => target.set({ status: 'error' }),
+      error: () => {
+        if (!silent || target().status !== 'ready') target.set({ status: 'error' });
+      },
     });
   }
 }
