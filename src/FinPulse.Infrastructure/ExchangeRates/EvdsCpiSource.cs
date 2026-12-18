@@ -20,7 +20,7 @@ internal sealed class EvdsCpiSource(HttpClient httpClient, EvdsOptions options, 
 
     public async Task<IReadOnlyList<SourceCpi>> GetMonthlyAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
-        var url = $"service/evds/series={SeriesCode}"
+        var url = $"series={SeriesCode}"
             + $"&startDate={from.ToString(DateFormat, CultureInfo.InvariantCulture)}"
             + $"&endDate={to.ToString(DateFormat, CultureInfo.InvariantCulture)}&type=json";
 

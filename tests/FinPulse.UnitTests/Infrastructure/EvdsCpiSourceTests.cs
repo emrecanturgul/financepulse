@@ -82,7 +82,8 @@ public sealed class EvdsCpiSourceTests
 
         var request = Assert.Single(handler.Requests);
         Assert.Equal("evds3.tcmb.gov.tr", request.Uri.Host);
-        Assert.Contains("series=TP.TUKFIY2025.GENEL", request.Uri.AbsoluteUri);
+        // Parameters follow the base path directly; an extra "service/evds/" segment is a 404 HTML page (checked live).
+        Assert.StartsWith("https://evds3.tcmb.gov.tr/igmevdsms-dis/series=TP.TUKFIY2025.GENEL&", request.Uri.AbsoluteUri);
         Assert.Contains("startDate=01-12-2025", request.Uri.AbsoluteUri);
         Assert.Contains("endDate=01-03-2026", request.Uri.AbsoluteUri);
         Assert.Contains("type=json", request.Uri.AbsoluteUri);
