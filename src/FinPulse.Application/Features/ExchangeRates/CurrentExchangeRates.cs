@@ -31,15 +31,29 @@ public sealed class CurrentExchangeRates(ICurrentRateCache cache, ExchangeRateLo
         return result;
     }
 
-    // Called after a successful import: the database is the truth, so the cache is overwritten from it.
-    public async Task RefreshCacheAsync(CancellationToken cancellationToken)
+    // The latest rates straight from the database (the truth), bypassing the cache.
+    public async Task<IReadOnlyList<ExchangeRateResponse>> LoadLatestAsync(CancellationToken cancellationToken)
     {
+        var result = new List<ExchangeRateResponse>(Currencies.Length);
         foreach (var currency in Currencies)
         {
             var rate = await LoadFromDatabaseAsync(currency, cancellationToken);
             if (rate is not null)
-                await cache.SetAsync(rate, cancellationToken);
+                result.Add(rate);
         }
+
+        return result;
+    }
+
+    // Called after a successful import: the database is the truth, so the cache is overwritten from it.
+    // Returns what was cached, so callers can tell whether anything changed.
+    public async Task<IReadOnlyList<ExchangeRateResponse>> RefreshCacheAsync(CancellationToken cancellationToken)
+    {
+        var latest = await LoadLatestAsync(cancellationToken);
+        foreach (var rate in latest)
+            await cache.SetAsync(rate, cancellationToken);
+
+        return latest;
     }
 
     private async Task<ExchangeRateResponse?> LoadFromDatabaseAsync(CurrencyCode currency, CancellationToken cancellationToken)

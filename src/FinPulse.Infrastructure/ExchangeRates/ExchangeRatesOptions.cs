@@ -36,8 +36,19 @@ public sealed class ExchangeRatesOptions
 
     public int CpiRefreshIntervalHours { get; set; } = 24;
 
-    public void Validate()
+    // Development demo only: every N seconds the simulated rates move a little and ratesUpdated is sent. 0 = off.
+    public int DemoTickSeconds { get; set; }
+
+    // The ticker rewrites stored rates, so only a development host may enable it.
+    public void Validate() => Validate(demoTickAllowed: false);
+
+    public void Validate(bool demoTickAllowed)
     {
+        if (DemoTickSeconds is < 0 or > 3600)
+            throw new InvalidOperationException("ExchangeRates:DemoTickSeconds must be between 0 and 3600.");
+        if (DemoTickSeconds != 0 && !demoTickAllowed)
+            throw new InvalidOperationException("ExchangeRates:DemoTickSeconds must be 0 outside the Development environment.");
+
         if (CpiBackfillYears is < 1 or > 10)
             throw new InvalidOperationException("ExchangeRates:CpiBackfillYears must be between 1 and 10.");
         if (CpiRecentMonths is < 1 or > 24)

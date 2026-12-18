@@ -1,5 +1,6 @@
 using FinPulse.Application.Abstractions;
 using FinPulse.Application.Abstractions.Messaging;
+using FinPulse.Application.Abstractions.Realtime;
 using FinPulse.Application.Common;
 using FinPulse.Application.Features.ExchangeRates;
 using FinPulse.Application.Features.ExchangeRates.ImportExchangeRates;
@@ -53,6 +54,10 @@ internal sealed class ExchangeRateRefreshService(
             var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
             var dispatcher = scope.ServiceProvider.GetRequiredService<IDispatcher>();
 
+            var currentRates = scope.ServiceProvider.GetRequiredService<CurrentExchangeRates>();
+            // Snapshot from the database (not the cache), so "changed" means the stored latest rates really differ.
+            var before = await currentRates.LoadLatestAsync(cancellationToken);
+
             var today = timeProvider.GetTurkeyToday();
             var isEmpty = !await db.ExchangeRates.AnyAsync(cancellationToken);
 
@@ -64,7 +69,15 @@ internal sealed class ExchangeRateRefreshService(
             var result = await dispatcher.Send(new ImportExchangeRatesCommand(from, today), cancellationToken);
             logger.LogInformation("Exchange rate refresh finished: fetched {Fetched}, inserted {Inserted}", result.Fetched, result.Inserted);
 
-            await scope.ServiceProvider.GetRequiredService<CurrentExchangeRates>().RefreshCacheAsync(cancellationToken);
+            var after = await currentRates.RefreshCacheAsync(cancellationToken);
+
+            // Only after the database and the cache hold the new rates, so a GET right after the message sees them.
+            if (!before.SequenceEqual(after))
+            {
+                var stored = timeProvider.GetTimestamp();
+                var notifier = scope.ServiceProvider.GetRequiredService<IRealtimeNotifier>();
+                await RealtimeSafety.TrySendAsync(() => notifier.RatesUpdatedAsync(after, stored, cancellationToken), logger, "ratesUpdated");
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

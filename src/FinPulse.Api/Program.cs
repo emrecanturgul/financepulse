@@ -6,7 +6,9 @@ using FinPulse.Api.Endpoints;
 using FinPulse.Api.ExceptionHandling;
 using FinPulse.Api.OpenApi;
 using FinPulse.Application;
+using FinPulse.Api.Realtime;
 using FinPulse.Application.Abstractions.Authentication;
+using FinPulse.Application.Abstractions.Realtime;
 using FinPulse.Domain.Enums;
 using FinPulse.Infrastructure;
 using FinPulse.Infrastructure.Authentication;
@@ -15,6 +17,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 using Serilog;
@@ -54,7 +57,9 @@ try
     var ratesOptions = builder.Configuration.GetSection(ExchangeRatesOptions.SectionName).Get<ExchangeRatesOptions>() ?? new ExchangeRatesOptions();
     // Optional: without it rates are served from PostgreSQL only.
     var redisConnectionString = builder.Configuration.GetConnectionString("Redis");
-    builder.Services.AddInfrastructure(connectionString, jwtOptions, evdsOptions, ratesOptions, redisConnectionString);
+    builder.Services.AddInfrastructure(connectionString, jwtOptions, evdsOptions, ratesOptions, redisConnectionString,
+        // The demo ticker rewrites stored rates; only a development host may turn it on.
+        demoTickAllowed: builder.Environment.IsDevelopment());
     builder.Services.Configure<LoginThrottleOptions>(builder.Configuration.GetSection(LoginThrottleOptions.SectionName));
 
     // Second brute-force layer (the per-account login throttle is the first): a per-IP budget for the anonymous
@@ -111,11 +116,28 @@ try
                 // The default 5 minutes would stretch a 15-minute token to 20.
                 ClockSkew = TimeSpan.FromSeconds(30),
             };
+            options.Events = new JwtBearerEvents
+            {
+                // Browsers cannot set headers on a WebSocket upgrade, so SignalR sends the token in the query string.
+                // Accepted for hub paths only: anywhere else a token in a URL would end up in logs and proxies.
+                OnMessageReceived = context =>
+                {
+                    var accessToken = context.Request.Query["access_token"];
+                    if (!string.IsNullOrEmpty(accessToken) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                        context.Token = accessToken;
+                    return Task.CompletedTask;
+                },
+            };
         });
     builder.Services.AddAuthorizationBuilder()
         .AddPolicy(Policies.Manager, policy => policy.RequireRole(nameof(UserRole.Manager)))
         // Secure by default: an endpoint someone forgets to protect still requires a signed-in user.
         .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
+    // Enum names on the wire, like the HTTP API; camelCase property names are the SignalR default.
+    builder.Services.AddSignalR()
+        .AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+    builder.Services.Replace(ServiceDescriptor.Singleton<IRealtimeNotifier, SignalRRealtimeNotifier>());
 
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddScoped<ICurrentUser, CurrentUser>();
@@ -176,6 +198,10 @@ try
     app.MapBudgetEndpoints();
     app.MapCounterpartyEndpoints();
     app.MapInvoiceEndpoints();
+
+    // Query strings are never logged: UseSerilogRequestLogging writes the path only, and Microsoft.AspNetCore stays at
+    // Warning, so the access_token of a hub request does not reach the logs (LogLeakTests proves it).
+    app.MapHub<FinanceHub>("/hubs/finance").RequireAuthorization();
 
     app.Run();
 }

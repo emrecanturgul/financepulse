@@ -23,7 +23,8 @@ public static class DependencyInjection
         JwtOptions jwtOptions,
         EvdsOptions? evdsOptions = null,
         ExchangeRatesOptions? ratesOptions = null,
-        string? redisConnectionString = null)
+        string? redisConnectionString = null,
+        bool demoTickAllowed = false)
     {
         jwtOptions.Validate();
 
@@ -41,7 +42,7 @@ public static class DependencyInjection
         services.AddSingleton<ITokenProvider, JwtTokenProvider>();
 
         ratesOptions ??= new ExchangeRatesOptions();
-        ratesOptions.Validate();
+        ratesOptions.Validate(demoTickAllowed);
         services.AddSingleton(ratesOptions);
 
         AddExchangeRateSource(services, evdsOptions ?? new EvdsOptions(), ratesOptions);
@@ -51,6 +52,10 @@ public static class DependencyInjection
         {
             services.AddHostedService<ExchangeRateRefreshService>();
             services.AddHostedService<CpiRefreshService>();
+
+            // TCMB publishes once a day, so a live demo needs simulated movement; real sources are never touched.
+            if (ratesOptions.Source == ExchangeRateSourceKind.Simulated && ratesOptions.DemoTickSeconds > 0)
+                services.AddHostedService<DemoRateTickerService>();
         }
 
         // Options are bound by the host (Security:LoginThrottle); defaults apply when the section is missing.

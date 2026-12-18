@@ -45,4 +45,17 @@ public sealed class ExchangeRate
         SellingRate = sellingRate;
         Source = source.Trim();
     }
+
+    // Only the demo ticker moves a stored rate; a published TCMB rate never changes.
+    public void ChangeRates(decimal buyingRate, decimal sellingRate)
+    {
+        if (buyingRate <= 0)
+            throw new ArgumentOutOfRangeException(nameof(buyingRate), buyingRate, "Buying rate must be positive.");
+
+        if (sellingRate < buyingRate)
+            throw new ArgumentOutOfRangeException(nameof(sellingRate), sellingRate, "Selling rate cannot be below buying rate.");
+
+        BuyingRate = buyingRate;
+        SellingRate = sellingRate;
+    }
 }
