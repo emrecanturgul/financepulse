@@ -34,10 +34,26 @@ public sealed record AnomalyLabel(
     double Magnitude,
     string Description);
 
+// A known future payment or collection; direction comes from the category, amounts are in TRY.
+public sealed record PlannedFlowSpec(
+    string CategoryName,
+    string Description,
+    decimal Amount,
+    RecurrenceFrequency Frequency,
+    DateOnly StartDate,
+    DateOnly? EndDate);
+
+public sealed record BudgetSpec(string CategoryName, DateOnly Month, decimal Amount);
+
+public sealed record CashPositionSpec(decimal OpeningBalance, DateOnly AsOf, decimal MinimumBuffer);
+
 public sealed record DemoDataSet(
     IReadOnlyList<CategorySpec> Categories,
     IReadOnlyList<PlannedTransaction> Transactions,
-    IReadOnlyList<AnomalyLabel> Anomalies);
+    IReadOnlyList<AnomalyLabel> Anomalies,
+    IReadOnlyList<PlannedFlowSpec> PlannedFlows,
+    IReadOnlyList<BudgetSpec> Budgets,
+    CashPositionSpec CashPosition);
 
 public sealed record DemoDataOptions
 {

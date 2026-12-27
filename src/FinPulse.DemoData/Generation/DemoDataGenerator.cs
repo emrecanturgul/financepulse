@@ -30,7 +30,7 @@ public static class DemoCategories
 
 // Pure and deterministic: the same options always give the same rows and labels. No database, no clock.
 // Every number below is explained in docs/veri-uretici.md.
-public sealed class DemoDataGenerator(DemoDataOptions options)
+public sealed partial class DemoDataGenerator(DemoDataOptions options)
 {
     // Median single-transaction sizes at the start of the period, in TRY (USD for imports).
     private const double SalesMedian = 210_000;
@@ -86,7 +86,8 @@ public sealed class DemoDataGenerator(DemoDataOptions options)
             .ThenBy(r => order[r.CategoryName])
             .ToList();
 
-        return new DemoDataSet(DemoCategories.All, sorted, BuildLabels(plans));
+        return new DemoDataSet(DemoCategories.All, sorted, BuildLabels(plans),
+            BuildPlannedFlows(), BuildBudgets(plans), BuildCashPosition());
     }
 
     // ---- calendar ----
@@ -291,8 +292,7 @@ public sealed class DemoDataGenerator(DemoDataOptions options)
             if (!InRange(date))
                 continue;
 
-            // Rent steps up once a year in January and is otherwise constant.
-            var amount = Math.Round(RentBase * Math.Pow(1 + options.AnnualGrowth, year - _start.Year) / 100) * 100;
+            var amount = (double)RentAmount(year);
             var description = string.Create(CultureInfo.InvariantCulture, $"Kira ödemesi {year}-{month:D2}");
             var tag = date == duplicate.Date ? duplicate.Id : null;
             rows.Add(Row(date, DemoCategories.Rent, amount, description, tag));
@@ -300,6 +300,12 @@ public sealed class DemoDataGenerator(DemoDataOptions options)
                 rows.Add(Row(date, DemoCategories.Rent, amount, description, tag));
         }
     }
+
+    // Rent steps up once a year in January and is otherwise constant.
+    private decimal RentAmount(int year) => RoundTo(RentBase * Math.Pow(1 + options.AnnualGrowth, year - _start.Year), 100);
+
+    // Winter bills are higher.
+    private static double EnergySeason(int month) => 1 + 0.20 * Math.Cos(2 * Math.PI * (month - 1) / 12.0);
 
     private void GenerateEnergy(List<PlannedTransaction> rows, List<AnomalyPlan> plans)
     {
@@ -311,9 +317,8 @@ public sealed class DemoDataGenerator(DemoDataOptions options)
             if (!InRange(date))
                 continue;
 
-            // Winter bills are higher; noise is small because energy is a stable category.
-            var season = 1 + 0.20 * Math.Cos(2 * Math.PI * (month - 1) / 12.0);
-            var amount = EnergyBase * Growth(date, options.AnnualGrowth) * season * (1 + 0.05 * s.Normal());
+            // Noise is small because energy is a stable category.
+            var amount = EnergyBase * Growth(date, options.AnnualGrowth) * EnergySeason(month) * (1 + 0.05 * s.Normal());
             var isLarge = date == large.Date;
             rows.Add(Row(date, DemoCategories.Energy, isLarge ? amount * large.Magnitude : amount,
                 string.Create(CultureInfo.InvariantCulture, $"Elektrik ve doğalgaz faturası {year}-{month:D2}"),

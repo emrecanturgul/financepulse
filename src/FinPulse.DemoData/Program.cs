@@ -61,6 +61,7 @@ try
 
     Console.WriteLine($"Company:      {DemoSeeder.CompanyName} ({result.CompanyId})");
     Console.WriteLine($"Transactions: {result.TransactionCount}   FX positions: {result.FxPositionCount}");
+    Console.WriteLine($"Plans:        {result.PlannedFlowCount} planned cash flows   {result.BudgetCount} budgets");
     Console.WriteLine($"Labels:       {Path.GetFullPath(options.LabelsPath)} ({result.Labels.Count} anomalies)");
     if (result.FallbackRateCount > 0)
         Console.WriteLine($"WARNING: {result.FallbackRateCount} USD rows used the constant fallback rate {options.Settings.FallbackUsdRate.ToString(CultureInfo.InvariantCulture)} (no TCMB rate on or before their date).");

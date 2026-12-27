@@ -64,6 +64,21 @@ public sealed class DemoSeederTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task First_run_stores_plans_budgets_and_the_cash_position()
+    {
+        var expected = new DemoDataGenerator(Period).Generate();
+
+        var result = await SeedAsync();
+
+        var id = result.CompanyId;
+        Assert.Equal(expected.PlannedFlows.Count, await CountAsync(db => db.PlannedCashFlows.Where(p => p.CompanyId == id)));
+        Assert.Equal(expected.Budgets.Count, await CountAsync(db => db.Budgets.Where(b => b.CompanyId == id)));
+        var company = await factory.WithDbAsync(db => db.Companies.SingleAsync(c => c.Id == id));
+        Assert.Equal(expected.CashPosition,
+            new CashPositionSpec(company.OpeningBalance!.Value, company.OpeningBalanceDate!.Value, company.MinimumCashBuffer));
+    }
+
+    [Fact]
     public async Task First_run_creates_one_manager_and_one_viewer_on_the_demo_domain()
     {
         var result = await SeedAsync();
@@ -131,6 +146,8 @@ public sealed class DemoSeederTests(ApiFactory factory) : IAsyncLifetime
         Assert.NotEqual(first.CompanyId, second.CompanyId);
         Assert.Equal(0, await CountAsync(db => db.Companies.Where(c => c.Id == first.CompanyId)));
         Assert.Equal(0, await CountAsync(db => db.Transactions.Where(t => t.CompanyId == first.CompanyId)));
+        Assert.Equal(0, await CountAsync(db => db.PlannedCashFlows.Where(p => p.CompanyId == first.CompanyId)));
+        Assert.Equal(0, await CountAsync(db => db.Budgets.Where(b => b.CompanyId == first.CompanyId)));
         Assert.Equal(second.TransactionCount, await CountAsync(db => db.Transactions.Where(t => t.CompanyId == second.CompanyId)));
         Assert.Equal(2, await CountAsync(db => db.Users.Where(u => u.CompanyId == second.CompanyId)));
     }
@@ -215,6 +232,9 @@ internal static class DemoDb
 
         await db.Transactions.Where(t => ids.Contains(t.CompanyId)).ExecuteDeleteAsync();
         await db.FxPositions.Where(p => ids.Contains(p.CompanyId)).ExecuteDeleteAsync();
+        // These reference categories with Restrict, so they go first.
+        await db.PlannedCashFlows.Where(p => ids.Contains(p.CompanyId)).ExecuteDeleteAsync();
+        await db.Budgets.Where(b => ids.Contains(b.CompanyId)).ExecuteDeleteAsync();
         await db.Categories.Where(c => ids.Contains(c.CompanyId)).ExecuteDeleteAsync();
         await db.Users.Where(u => ids.Contains(u.CompanyId)).ExecuteDeleteAsync();
         return await db.Companies.Where(c => ids.Contains(c.Id)).ExecuteDeleteAsync();
