@@ -87,7 +87,8 @@ public sealed partial class DemoDataGenerator(DemoDataOptions options)
             .ToList();
 
         return new DemoDataSet(DemoCategories.All, sorted, BuildLabels(plans),
-            BuildPlannedFlows(), BuildBudgets(plans), BuildCashPosition());
+            BuildPlannedFlows(), BuildBudgets(plans), BuildCashPosition(),
+            Enumerable.Range(1, Customers.Length).Select(CustomerName).ToList(), BuildInvoices(sorted));
     }
 
     // ---- calendar ----
@@ -186,34 +187,42 @@ public sealed partial class DemoDataGenerator(DemoDataOptions options)
 
         foreach (var day in days)
         {
-            var lambda = SalesPerDay;
-            var amountWeight = WeekdayWeight[(int)day.DayOfWeek - 1];
-
-            if (day == TurkishBusinessCalendar.LastBusinessDayOfMonth(day.Year, day.Month))
-            {
-                // Month-end collections: mean absolute net flow is about 2.7x a normal day in the real data.
-                lambda *= 2.5;
-                amountWeight *= 1.5;
-                // Year-end collection push: December's last day is about 5.8x a normal month-end in the real data.
-                if (day.Month == 12)
-                    amountWeight *= 2.6;
-            }
-            else if (day == TurkishBusinessCalendar.OnOrAfter(new DateOnly(day.Year, day.Month, 20)))
-            {
-                lambda *= 1.4;
-            }
-
+            var (lambda, amountWeight) = SalesPattern(day);
             var count = s.Poisson(lambda);
             for (var i = 0; i < count; i++)
             {
                 var amount = s.LogNormal(SalesMedian * Growth(day, options.AnnualGrowth) * amountWeight, SalesSigma);
-                var customer = s.NextInt(1, 13);
-                rows.Add(Row(day, DemoCategories.Sales, amount, string.Create(CultureInfo.InvariantCulture, $"Satış faturası - Müşteri {customer:D2}")));
+                var customer = s.NextInt(1, Customers.Length + 1);
+                rows.Add(Row(day, DemoCategories.Sales, amount, SalesDescription(customer)) with { Customer = customer });
                 monthly[(day.Year, day.Month)] = monthly.GetValueOrDefault((day.Year, day.Month)) + (double)Round2(amount);
             }
         }
 
         return monthly;
+    }
+
+    private static string SalesDescription(int customer) => $"Satış faturası - {CustomerName(customer)}";
+
+    private static (double Lambda, double AmountWeight) SalesPattern(DateOnly day)
+    {
+        var lambda = SalesPerDay;
+        var amountWeight = WeekdayWeight[(int)day.DayOfWeek - 1];
+
+        if (day == TurkishBusinessCalendar.LastBusinessDayOfMonth(day.Year, day.Month))
+        {
+            // Month-end collections: mean absolute net flow is about 2.7x a normal day in the real data.
+            lambda *= 2.5;
+            amountWeight *= 1.5;
+            // Year-end collection push: December's last day is about 5.8x a normal month-end in the real data.
+            if (day.Month == 12)
+                amountWeight *= 2.6;
+        }
+        else if (day == TurkishBusinessCalendar.OnOrAfter(new DateOnly(day.Year, day.Month, 20)))
+        {
+            lambda *= 1.4;
+        }
+
+        return (lambda, amountWeight);
     }
 
     private void GenerateRawMaterial(List<DateOnly> days, List<PlannedTransaction> rows, List<AnomalyPlan> plans)
@@ -362,16 +371,17 @@ public sealed partial class DemoDataGenerator(DemoDataOptions options)
         var s = Stream(98);
         foreach (var plan in plans.Where(p => p.Type == AnomalyType.Spike))
         {
+            int? customer = plan.Category == DemoCategories.Sales ? s.NextInt(1, Customers.Length + 1) : null;
             var (median, description) = plan.Category switch
             {
-                DemoCategories.Sales => (SalesMedian, "Satış faturası - Müşteri " + s.NextInt(1, 13).ToString("D2", CultureInfo.InvariantCulture)),
+                DemoCategories.Sales => (SalesMedian, SalesDescription(customer!.Value)),
                 DemoCategories.RawMaterial => (RawMaterialMedian, "Hammadde alımı - Tedarikçi " + s.NextInt(1, 9).ToString("D2", CultureInfo.InvariantCulture)),
                 _ => (GeneralMedian, "Genel gider"),
             };
 
             // A spike is one unusually large transaction on an otherwise ordinary day.
             var amount = median * Growth(plan.Date, options.AnnualGrowth) * plan.Magnitude;
-            rows.Add(Row(plan.Date, plan.Category, amount, description, plan.Id));
+            rows.Add(Row(plan.Date, plan.Category, amount, description, plan.Id) with { Customer = customer });
         }
     }
 

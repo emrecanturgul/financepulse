@@ -93,6 +93,23 @@ Enerji ve vergi planlı değildir; tutarları önceden bilinmediği için tahmin
 
 **Nakit konumu:** Açılış bakiyesi bitiş tarihinde aylık maaşın 1,5 katı, asgari tampon 0,5 katıdır.
 
+### 3.6 Müşteriler, faturalar ve ödeme gecikmesi (madde 46a, modül 2)
+Kod: `DemoDataGenerator.Invoices.cs`. Her satış işlemi tam olarak bir faturanın tahsilatıdır; ödenmiş faturaların toplamı satış gelirine eşittir. İşlemler değişmemiştir: vade ve düzenleme tarihi, tahsilat tarihinden geriye doğru hesaplanır.
+
+**Gecikme (gün)** = müşterinin tipik gecikmesi + tutar etkisi + ay etkisi + normal gürültü; −10 ile 90 arasında sınırlanır. Tüm değerler varsayımdır.
+
+| Etken | Değer |
+|---|---|
+| Müşteri | 12 müşteri, tipik gecikme 0–45 gün, vade 30/45/60 gün, gürültü σ = 2–12 |
+| Tutar | Tutar iki katına çıktıkça +2 gün (−5 ile +8 arası) |
+| Vade ayı | Temmuz ve Ağustos +5, Aralık −3 |
+
+**Açık faturalar:** Aynı tahsilat süreci dönem bitişinden sonra 180 gün daha yürütülür; bitişten önce düzenlenmiş olanlar açık fatura olur. Böylece geç ödeyen müşterilerin açık bakiyedeki payı kendiliğinden yüksek çıkar.
+
+Varsayılan veride 907 ödenmiş, 46 açık fatura (14'ü vadesi geçmiş) vardır; ortalama gecikme 13,1 gündür. Gecikmeyi genel ortalamayla tahmin etmenin MAE'si 11,6 gün, müşteri ortalamasıyla 5,0 gündür (aynı veri üzerinde ölçülmüştür, test ayrımı yoktur). Madde 101c'deki modelin anlamlı sayılması için müşteri ortalamasını geçmesi gerekir.
+
+**Sınırlılıklar:** Gecikme kuralını biz yazdığımız için modelin bu verideki başarısı gerçek müşterilere genellenemez; raporda belirtilmelidir. Ayrıca satış tahmini açık faturaların tahsilatını da içerir; madde 101d ikisini doğrudan toplamamalıdır.
+
 ## 4. Gömülü anomaliler ve etiketler (madde 46)
 
 Anomaliler, verinin ilk %25'inden sonra (modelin temiz geçmişi olsun diye) ve %95'ine kadar yedi bölmeye yayılır. Takvim kaynaklı günler (ay sonu, yıl sonu, ayın ilk ve 20. iş günü, ayın 24'ünden sonrası) anomali olarak **seçilmez**; bu günlerin yığılmaları gerçek desen olup etiketsizdir. Dolayısıyla dedektör bunlara alarm verirse yanlış pozitif sayılmalıdır.
@@ -146,7 +163,7 @@ dotnet run --project src/FinPulse.DemoData -- [--replace] [--seed N] [--start yy
 **Seçim ve gerekçe:** Ayrı bir konsol projesi (`src/FinPulse.DemoData`, `FinPulse.slnx`'e eklendi). Geliştirme amaçlı bir HTTP uç noktası, üretim API'sine yalnızca demo için bir saldırı yüzeyi ve yetki istisnası eklerdi; konsol projesi ise API'den bağımsızdır, Infrastructure'a başvurur (Application'a Infrastructure üzerinden ulaşır), böylece domain kurucularını ve `ExchangeRateLookup`'ı doğrudan kullanır. Üretici mantığı (`Generation/`) veritabanından bağımsız saf koddur ve test projesinden doğrudan çağrılabilir.
 
 - **Bağlantı:** API ile aynı user-secrets kimliği; ya da `ConnectionStrings__FinPulse` ortam değişkeni. `Production` ortamında çalışmayı reddeder.
-- **Oluşturulanlar:** "Demo Ambalaj Sanayi A.Ş." şirketi, `manager@finpulse.local` (Manager) ve `viewer@finpulse.local` (Viewer) kullanıcıları, 8 kategori, işlemler, 3 döviz pozisyonu (USD kredi borcu 350.000, EUR tedarikçi borcu 120.000, USD ihracat alacağı 150.000; vadeler bitiş tarihinden 30–90 gün sonra), planlı nakit akışları, aylık bütçeler ve şirketin açılış bakiyesi ile asgari tamponu.
+- **Oluşturulanlar:** "Demo Ambalaj Sanayi A.Ş." şirketi, `manager@finpulse.local` (Manager) ve `viewer@finpulse.local` (Viewer) kullanıcıları, 8 kategori, işlemler, 3 döviz pozisyonu (USD kredi borcu 350.000, EUR tedarikçi borcu 120.000, USD ihracat alacağı 150.000; vadeler bitiş tarihinden 30–90 gün sonra), planlı nakit akışları, aylık bütçeler, 12 müşteri ve faturaları, şirketin açılış bakiyesi ile asgari tamponu.
 - **Parolalar:** Her çalıştırmada rastgele (16 karakter) üretilir, **yalnızca konsola bir kez** yazılır; hiçbir yerde saklanmaz.
 - **İki kez çalıştırma:** Demo şirketi varsa komut **reddeder** (çıkış kodu 2). `--replace` verilirse yalnızca bu şirketi (adı sabit, tüm kullanıcıları `@finpulse.local`) tek işlemle siler ve yeniden oluşturur. Başka bir şirkete ait demo e-postası ya da demo olmayan kullanıcı bulursa hiçbir şey silmeden durur. Tüm yazma işlemi tek veritabanı işlemindedir.
 - **Kur:** Yüklemeden önce `POST /api/exchange-rates/import` ile TCMB kurları içe aktarılmalıdır; aksi hâlde ithalat satırları sabit kurla yazılır ve uyarı basılır.
