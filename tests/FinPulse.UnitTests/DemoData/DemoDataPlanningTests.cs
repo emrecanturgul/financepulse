@@ -99,9 +99,10 @@ public sealed class DemoDataPlanningTests
     public void Default_transactions_match_the_pinned_fingerprint()
     {
         // Anomaly results (task 97) are only comparable over time if the default rows never change by accident.
+        // Descriptions are left out: they may be reworded without affecting the amounts.
         var text = string.Join('\n', Data.Transactions.Select(t => string.Create(CultureInfo.InvariantCulture,
-            $"{t.Date:yyyy-MM-dd}|{t.CategoryName}|{t.Amount:F2}|{t.Currency}|{t.Description}|{t.AnomalyId}")));
+            $"{t.Date:yyyy-MM-dd}|{t.CategoryName}|{t.Amount:F2}|{t.Currency}|{t.AnomalyId}")));
 
-        Assert.Equal("3D1B823D4A6C9B36", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16]);
+        Assert.Equal("0C78C33715086452", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16]);
     }
 }

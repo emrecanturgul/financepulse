@@ -86,7 +86,7 @@ public sealed partial class DemoDataGenerator(DemoDataOptions options)
             .ThenBy(r => order[r.CategoryName])
             .ToList();
 
-        return new DemoDataSet(DemoCategories.All, sorted, BuildLabels(plans),
+        return new DemoDataSet(DemoCategories.All, WriteDescriptions(sorted), BuildLabels(plans),
             BuildPlannedFlows(), BuildBudgets(plans), BuildCashPosition(),
             Enumerable.Range(1, Customers.Length).Select(CustomerName).ToList(), BuildInvoices(sorted));
     }
@@ -193,7 +193,7 @@ public sealed partial class DemoDataGenerator(DemoDataOptions options)
             {
                 var amount = s.LogNormal(SalesMedian * Growth(day, options.AnnualGrowth) * amountWeight, SalesSigma);
                 var customer = s.NextInt(1, Customers.Length + 1);
-                rows.Add(Row(day, DemoCategories.Sales, amount, SalesDescription(customer)) with { Customer = customer });
+                rows.Add(Row(day, DemoCategories.Sales, amount) with { Customer = customer, Party = CustomerName(customer) });
                 monthly[(day.Year, day.Month)] = monthly.GetValueOrDefault((day.Year, day.Month)) + (double)Round2(amount);
             }
         }
@@ -201,7 +201,8 @@ public sealed partial class DemoDataGenerator(DemoDataOptions options)
         return monthly;
     }
 
-    private static string SalesDescription(int customer) => $"Satış faturası - {CustomerName(customer)}";
+    private static string SupplierName(int supplier) =>
+        string.Create(CultureInfo.InvariantCulture, $"Tedarikçi {supplier:D2}");
 
     private static (double Lambda, double AmountWeight) SalesPattern(DateOnly day)
     {
@@ -239,8 +240,7 @@ public sealed partial class DemoDataGenerator(DemoDataOptions options)
                 var median = RawMaterialMedian * Growth(day, options.AnnualGrowth) * (shifted ? shift.Magnitude : 1.0);
                 var supplier = s.NextInt(1, 9);
                 rows.Add(Row(day, DemoCategories.RawMaterial, s.LogNormal(median, RawMaterialSigma),
-                    string.Create(CultureInfo.InvariantCulture, $"Hammadde alımı - Tedarikçi {supplier:D2}"),
-                    shifted ? shift.Id : null));
+                    shifted ? shift.Id : null) with { Party = SupplierName(supplier) });
             }
         }
     }
@@ -252,7 +252,7 @@ public sealed partial class DemoDataGenerator(DemoDataOptions options)
         {
             var count = s.Poisson(GeneralPerDay);
             for (var i = 0; i < count; i++)
-                rows.Add(Row(day, DemoCategories.General, s.LogNormal(GeneralMedian * Growth(day, options.AnnualGrowth), GeneralSigma), "Genel gider"));
+                rows.Add(Row(day, DemoCategories.General, s.LogNormal(GeneralMedian * Growth(day, options.AnnualGrowth), GeneralSigma)));
         }
     }
 
@@ -272,8 +272,7 @@ public sealed partial class DemoDataGenerator(DemoDataOptions options)
                 var day = monthDays[s.NextInt(0, monthDays.Count)];
                 var usd = s.LogNormal(ImportMedianUsd * Growth(day, options.UsdAnnualGrowth), ImportSigma);
                 // Amount is in USD; the seeder converts it to TRY with the TCMB rate of that day.
-                rows.Add(new PlannedTransaction(day, DemoCategories.Import, Round2(usd), CurrencyCode.USD,
-                    "Yurt dışı tedarikçi ödemesi (USD)", null));
+                rows.Add(new PlannedTransaction(day, DemoCategories.Import, Round2(usd), CurrencyCode.USD, "", null));
             }
         }
     }
@@ -288,7 +287,7 @@ public sealed partial class DemoDataGenerator(DemoDataOptions options)
                 continue;
 
             var amount = PayrollBase * Growth(date, options.AnnualGrowth) * (1 + 0.015 * s.Normal());
-            rows.Add(Row(date, DemoCategories.Payroll, amount, string.Create(CultureInfo.InvariantCulture, $"Maaş ödemesi {year}-{month:D2}")));
+            rows.Add(Row(date, DemoCategories.Payroll, amount));
         }
     }
 
@@ -302,11 +301,10 @@ public sealed partial class DemoDataGenerator(DemoDataOptions options)
                 continue;
 
             var amount = (double)RentAmount(year);
-            var description = string.Create(CultureInfo.InvariantCulture, $"Kira ödemesi {year}-{month:D2}");
             var tag = date == duplicate.Date ? duplicate.Id : null;
-            rows.Add(Row(date, DemoCategories.Rent, amount, description, tag));
+            rows.Add(Row(date, DemoCategories.Rent, amount, tag));
             if (tag is not null)
-                rows.Add(Row(date, DemoCategories.Rent, amount, description, tag));
+                rows.Add(Row(date, DemoCategories.Rent, amount, tag));
         }
     }
 
@@ -330,7 +328,6 @@ public sealed partial class DemoDataGenerator(DemoDataOptions options)
             var amount = EnergyBase * Growth(date, options.AnnualGrowth) * EnergySeason(month) * (1 + 0.05 * s.Normal());
             var isLarge = date == large.Date;
             rows.Add(Row(date, DemoCategories.Energy, isLarge ? amount * large.Magnitude : amount,
-                string.Create(CultureInfo.InvariantCulture, $"Elektrik ve doğalgaz faturası {year}-{month:D2}"),
                 isLarge ? large.Id : null));
         }
     }
@@ -351,8 +348,7 @@ public sealed partial class DemoDataGenerator(DemoDataOptions options)
 
             var date = PaymentDate(year, month, 26);
             if (InRange(date))
-                rows.Add(Row(date, DemoCategories.Tax, 0.07 * basis * (1 + 0.02 * s.Normal()),
-                    string.Create(CultureInfo.InvariantCulture, $"KDV ve SGK ödemesi {year}-{month:D2}")));
+                rows.Add(Row(date, DemoCategories.Tax, 0.07 * basis * (1 + 0.02 * s.Normal())));
 
             // Provisional corporate tax on the 17th of Feb, May, Aug and Nov, based on the quarter before.
             if (month is 2 or 5 or 8 or 11)
@@ -360,8 +356,7 @@ public sealed partial class DemoDataGenerator(DemoDataOptions options)
                 var quarter = SalesOf(thisMonth.AddMonths(-1)) + SalesOf(thisMonth.AddMonths(-2)) + SalesOf(thisMonth.AddMonths(-3));
                 var provisional = PaymentDate(year, month, 17);
                 if (quarter > 0 && InRange(provisional))
-                    rows.Add(Row(provisional, DemoCategories.Tax, 0.035 * quarter,
-                        string.Create(CultureInfo.InvariantCulture, $"Geçici vergi ödemesi {year}-{month:D2}")));
+                    rows.Add(Row(provisional, DemoCategories.Tax, 0.035 * quarter));
             }
         }
     }
@@ -372,16 +367,16 @@ public sealed partial class DemoDataGenerator(DemoDataOptions options)
         foreach (var plan in plans.Where(p => p.Type == AnomalyType.Spike))
         {
             int? customer = plan.Category == DemoCategories.Sales ? s.NextInt(1, Customers.Length + 1) : null;
-            var (median, description) = plan.Category switch
+            var (median, party) = plan.Category switch
             {
-                DemoCategories.Sales => (SalesMedian, SalesDescription(customer!.Value)),
-                DemoCategories.RawMaterial => (RawMaterialMedian, "Hammadde alımı - Tedarikçi " + s.NextInt(1, 9).ToString("D2", CultureInfo.InvariantCulture)),
-                _ => (GeneralMedian, "Genel gider"),
+                DemoCategories.Sales => (SalesMedian, CustomerName(customer!.Value)),
+                DemoCategories.RawMaterial => (RawMaterialMedian, SupplierName(s.NextInt(1, 9))),
+                _ => (GeneralMedian, ""),
             };
 
             // A spike is one unusually large transaction on an otherwise ordinary day.
             var amount = median * Growth(plan.Date, options.AnnualGrowth) * plan.Magnitude;
-            rows.Add(Row(plan.Date, plan.Category, amount, description, plan.Id) with { Customer = customer });
+            rows.Add(Row(plan.Date, plan.Category, amount, plan.Id) with { Customer = customer, Party = party });
         }
     }
 
@@ -406,6 +401,6 @@ public sealed partial class DemoDataGenerator(DemoDataOptions options)
 
     private static decimal Round2(double value) => Math.Round((decimal)value, 2, MidpointRounding.AwayFromZero);
 
-    private static PlannedTransaction Row(DateOnly date, string category, double amount, string description, string? anomalyId = null) =>
-        new(date, category, Round2(amount), CurrencyCode.TRY, description, anomalyId);
+    private static PlannedTransaction Row(DateOnly date, string category, double amount, string? anomalyId = null) =>
+        new(date, category, Round2(amount), CurrencyCode.TRY, "", anomalyId);
 }

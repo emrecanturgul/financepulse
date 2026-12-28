@@ -24,7 +24,7 @@ public sealed class DemoDataInvoiceTests
     public void Every_sales_transaction_is_the_payment_of_exactly_one_invoice()
     {
         var sales = Data.Transactions.Where(t => t.CategoryName == DemoCategories.Sales)
-            .Select(t => (t.Date, t.Amount, Customer: t.Description["Satış faturası - ".Length..])).Order();
+            .Select(t => (t.Date, t.Amount, Customer: t.Party)).Order();
         var payments = Paid.Select(i => (Date: i.PaidDate!.Value, i.Amount, Customer: i.CustomerName)).Order();
 
         Assert.Equal(sales, payments);

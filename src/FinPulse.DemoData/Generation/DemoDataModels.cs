@@ -24,6 +24,9 @@ public sealed record PlannedTransaction(
 {
     // Set on sales rows only: which customer paid (1-based).
     public int? Customer { get; init; }
+
+    // Name used in the description of sales and raw material rows; empty elsewhere.
+    public string Party { get; init; } = "";
 }
 
 // Ground truth for task 97. StartDate/EndDate are the same day for point anomalies;

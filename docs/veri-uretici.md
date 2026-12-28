@@ -110,6 +110,15 @@ Varsayılan veride 907 ödenmiş, 46 açık fatura (14'ü vadesi geçmiş) vard�
 
 **Sınırlılıklar:** Gecikme kuralını biz yazdığımız için modelin bu verideki başarısı gerçek müşterilere genellenemez; raporda belirtilmelidir. Ayrıca satış tahmini açık faturaların tahsilatını da içerir; madde 101d ikisini doğrudan toplamamalıdır.
 
+### 3.7 İşlem açıklamaları (madde 46a, modül 3)
+Kod: `DemoDataGenerator.Descriptions.cs`. Kategori sınıflandırması (madde 101a) için etiketli metin sağlar; etiket, işlemin kendi kategorisidir. Yalnızca metin üretilir; tarih, tutar ve anomaliler değişmez.
+
+Her kategorinin 5–11 cümle kalıbı vardır (müşteri/tedarikçi, ay, belge no ile doldurulur). Gerçek banka ve muhasebe metinlerindeki kusurlar eklenir; oranlar varsayımdır: %25 tamamı büyük harf, %20 Türkçe karaktersiz, %8 bir harf eksik, %6 kategorisi metinden anlaşılamayan genel ifade ("Giden EFT 14192").
+
+Zamana göre %80/%20 ayrımda basit bir Naive Bayes %97,0 doğruluk ve 0,94 makro F1 verir; her işleme "Satış" demek %53,6 doğruluk verir. Madde 101a'daki ML.NET modeli bu değerlerle karşılaştırılmalıdır.
+
+**Sınırlılık:** Kalıplar sınırlı sayıda ve elle yazılmış olduğundan aynı cümleler eğitim ve test bölümlerinde tekrar eder. Yüksek doğruluk, gerçek işletme metinlerinde aynı başarının elde edileceğini göstermez; raporda belirtilmelidir.
+
 ## 4. Gömülü anomaliler ve etiketler (madde 46)
 
 Anomaliler, verinin ilk %25'inden sonra (modelin temiz geçmişi olsun diye) ve %95'ine kadar yedi bölmeye yayılır. Takvim kaynaklı günler (ay sonu, yıl sonu, ayın ilk ve 20. iş günü, ayın 24'ünden sonrası) anomali olarak **seçilmez**; bu günlerin yığılmaları gerçek desen olup etiketsizdir. Dolayısıyla dedektör bunlara alarm verirse yanlış pozitif sayılmalıdır.
