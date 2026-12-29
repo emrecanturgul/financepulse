@@ -30,7 +30,7 @@ public static class DemoCategories
 
 // Pure and deterministic: the same options always give the same rows and labels. No database, no clock.
 // Every number below is explained in docs/veri-uretici.md.
-public sealed class DemoDataGenerator(DemoDataOptions options)
+public sealed partial class DemoDataGenerator(DemoDataOptions options)
 {
     // Median single-transaction sizes at the start of the period, in TRY (USD for imports).
     private const double SalesMedian = 210_000;
@@ -86,7 +86,9 @@ public sealed class DemoDataGenerator(DemoDataOptions options)
             .ThenBy(r => order[r.CategoryName])
             .ToList();
 
-        return new DemoDataSet(DemoCategories.All, sorted, BuildLabels(plans));
+        return new DemoDataSet(DemoCategories.All, WriteDescriptions(sorted), BuildLabels(plans),
+            BuildPlannedFlows(), BuildBudgets(plans), BuildCashPosition(),
+            Enumerable.Range(1, Customers.Length).Select(CustomerName).ToList(), BuildInvoices(sorted));
     }
 
     // ---- calendar ----
@@ -185,34 +187,43 @@ public sealed class DemoDataGenerator(DemoDataOptions options)
 
         foreach (var day in days)
         {
-            var lambda = SalesPerDay;
-            var amountWeight = WeekdayWeight[(int)day.DayOfWeek - 1];
-
-            if (day == TurkishBusinessCalendar.LastBusinessDayOfMonth(day.Year, day.Month))
-            {
-                // Month-end collections: mean absolute net flow is about 2.7x a normal day in the real data.
-                lambda *= 2.5;
-                amountWeight *= 1.5;
-                // Year-end collection push: December's last day is about 5.8x a normal month-end in the real data.
-                if (day.Month == 12)
-                    amountWeight *= 2.6;
-            }
-            else if (day == TurkishBusinessCalendar.OnOrAfter(new DateOnly(day.Year, day.Month, 20)))
-            {
-                lambda *= 1.4;
-            }
-
+            var (lambda, amountWeight) = SalesPattern(day);
             var count = s.Poisson(lambda);
             for (var i = 0; i < count; i++)
             {
                 var amount = s.LogNormal(SalesMedian * Growth(day, options.AnnualGrowth) * amountWeight, SalesSigma);
-                var customer = s.NextInt(1, 13);
-                rows.Add(Row(day, DemoCategories.Sales, amount, string.Create(CultureInfo.InvariantCulture, $"Satış faturası - Müşteri {customer:D2}")));
+                var customer = s.NextInt(1, Customers.Length + 1);
+                rows.Add(Row(day, DemoCategories.Sales, amount) with { Customer = customer, Party = CustomerName(customer) });
                 monthly[(day.Year, day.Month)] = monthly.GetValueOrDefault((day.Year, day.Month)) + (double)Round2(amount);
             }
         }
 
         return monthly;
+    }
+
+    private static string SupplierName(int supplier) =>
+        string.Create(CultureInfo.InvariantCulture, $"Tedarikçi {supplier:D2}");
+
+    private static (double Lambda, double AmountWeight) SalesPattern(DateOnly day)
+    {
+        var lambda = SalesPerDay;
+        var amountWeight = WeekdayWeight[(int)day.DayOfWeek - 1];
+
+        if (day == TurkishBusinessCalendar.LastBusinessDayOfMonth(day.Year, day.Month))
+        {
+            // Month-end collections: mean absolute net flow is about 2.7x a normal day in the real data.
+            lambda *= 2.5;
+            amountWeight *= 1.5;
+            // Year-end collection push: December's last day is about 5.8x a normal month-end in the real data.
+            if (day.Month == 12)
+                amountWeight *= 2.6;
+        }
+        else if (day == TurkishBusinessCalendar.OnOrAfter(new DateOnly(day.Year, day.Month, 20)))
+        {
+            lambda *= 1.4;
+        }
+
+        return (lambda, amountWeight);
     }
 
     private void GenerateRawMaterial(List<DateOnly> days, List<PlannedTransaction> rows, List<AnomalyPlan> plans)
@@ -229,8 +240,7 @@ public sealed class DemoDataGenerator(DemoDataOptions options)
                 var median = RawMaterialMedian * Growth(day, options.AnnualGrowth) * (shifted ? shift.Magnitude : 1.0);
                 var supplier = s.NextInt(1, 9);
                 rows.Add(Row(day, DemoCategories.RawMaterial, s.LogNormal(median, RawMaterialSigma),
-                    string.Create(CultureInfo.InvariantCulture, $"Hammadde alımı - Tedarikçi {supplier:D2}"),
-                    shifted ? shift.Id : null));
+                    shifted ? shift.Id : null) with { Party = SupplierName(supplier) });
             }
         }
     }
@@ -242,7 +252,7 @@ public sealed class DemoDataGenerator(DemoDataOptions options)
         {
             var count = s.Poisson(GeneralPerDay);
             for (var i = 0; i < count; i++)
-                rows.Add(Row(day, DemoCategories.General, s.LogNormal(GeneralMedian * Growth(day, options.AnnualGrowth), GeneralSigma), "Genel gider"));
+                rows.Add(Row(day, DemoCategories.General, s.LogNormal(GeneralMedian * Growth(day, options.AnnualGrowth), GeneralSigma)));
         }
     }
 
@@ -262,8 +272,7 @@ public sealed class DemoDataGenerator(DemoDataOptions options)
                 var day = monthDays[s.NextInt(0, monthDays.Count)];
                 var usd = s.LogNormal(ImportMedianUsd * Growth(day, options.UsdAnnualGrowth), ImportSigma);
                 // Amount is in USD; the seeder converts it to TRY with the TCMB rate of that day.
-                rows.Add(new PlannedTransaction(day, DemoCategories.Import, Round2(usd), CurrencyCode.USD,
-                    "Yurt dışı tedarikçi ödemesi (USD)", null));
+                rows.Add(new PlannedTransaction(day, DemoCategories.Import, Round2(usd), CurrencyCode.USD, "", null));
             }
         }
     }
@@ -278,7 +287,7 @@ public sealed class DemoDataGenerator(DemoDataOptions options)
                 continue;
 
             var amount = PayrollBase * Growth(date, options.AnnualGrowth) * (1 + 0.015 * s.Normal());
-            rows.Add(Row(date, DemoCategories.Payroll, amount, string.Create(CultureInfo.InvariantCulture, $"Maaş ödemesi {year}-{month:D2}")));
+            rows.Add(Row(date, DemoCategories.Payroll, amount));
         }
     }
 
@@ -291,15 +300,19 @@ public sealed class DemoDataGenerator(DemoDataOptions options)
             if (!InRange(date))
                 continue;
 
-            // Rent steps up once a year in January and is otherwise constant.
-            var amount = Math.Round(RentBase * Math.Pow(1 + options.AnnualGrowth, year - _start.Year) / 100) * 100;
-            var description = string.Create(CultureInfo.InvariantCulture, $"Kira ödemesi {year}-{month:D2}");
+            var amount = (double)RentAmount(year);
             var tag = date == duplicate.Date ? duplicate.Id : null;
-            rows.Add(Row(date, DemoCategories.Rent, amount, description, tag));
+            rows.Add(Row(date, DemoCategories.Rent, amount, tag));
             if (tag is not null)
-                rows.Add(Row(date, DemoCategories.Rent, amount, description, tag));
+                rows.Add(Row(date, DemoCategories.Rent, amount, tag));
         }
     }
+
+    // Rent steps up once a year in January and is otherwise constant.
+    private decimal RentAmount(int year) => RoundTo(RentBase * Math.Pow(1 + options.AnnualGrowth, year - _start.Year), 100);
+
+    // Winter bills are higher.
+    private static double EnergySeason(int month) => 1 + 0.20 * Math.Cos(2 * Math.PI * (month - 1) / 12.0);
 
     private void GenerateEnergy(List<PlannedTransaction> rows, List<AnomalyPlan> plans)
     {
@@ -311,12 +324,10 @@ public sealed class DemoDataGenerator(DemoDataOptions options)
             if (!InRange(date))
                 continue;
 
-            // Winter bills are higher; noise is small because energy is a stable category.
-            var season = 1 + 0.20 * Math.Cos(2 * Math.PI * (month - 1) / 12.0);
-            var amount = EnergyBase * Growth(date, options.AnnualGrowth) * season * (1 + 0.05 * s.Normal());
+            // Noise is small because energy is a stable category.
+            var amount = EnergyBase * Growth(date, options.AnnualGrowth) * EnergySeason(month) * (1 + 0.05 * s.Normal());
             var isLarge = date == large.Date;
             rows.Add(Row(date, DemoCategories.Energy, isLarge ? amount * large.Magnitude : amount,
-                string.Create(CultureInfo.InvariantCulture, $"Elektrik ve doğalgaz faturası {year}-{month:D2}"),
                 isLarge ? large.Id : null));
         }
     }
@@ -337,8 +348,7 @@ public sealed class DemoDataGenerator(DemoDataOptions options)
 
             var date = PaymentDate(year, month, 26);
             if (InRange(date))
-                rows.Add(Row(date, DemoCategories.Tax, 0.07 * basis * (1 + 0.02 * s.Normal()),
-                    string.Create(CultureInfo.InvariantCulture, $"KDV ve SGK ödemesi {year}-{month:D2}")));
+                rows.Add(Row(date, DemoCategories.Tax, 0.07 * basis * (1 + 0.02 * s.Normal())));
 
             // Provisional corporate tax on the 17th of Feb, May, Aug and Nov, based on the quarter before.
             if (month is 2 or 5 or 8 or 11)
@@ -346,8 +356,7 @@ public sealed class DemoDataGenerator(DemoDataOptions options)
                 var quarter = SalesOf(thisMonth.AddMonths(-1)) + SalesOf(thisMonth.AddMonths(-2)) + SalesOf(thisMonth.AddMonths(-3));
                 var provisional = PaymentDate(year, month, 17);
                 if (quarter > 0 && InRange(provisional))
-                    rows.Add(Row(provisional, DemoCategories.Tax, 0.035 * quarter,
-                        string.Create(CultureInfo.InvariantCulture, $"Geçici vergi ödemesi {year}-{month:D2}")));
+                    rows.Add(Row(provisional, DemoCategories.Tax, 0.035 * quarter));
             }
         }
     }
@@ -357,16 +366,17 @@ public sealed class DemoDataGenerator(DemoDataOptions options)
         var s = Stream(98);
         foreach (var plan in plans.Where(p => p.Type == AnomalyType.Spike))
         {
-            var (median, description) = plan.Category switch
+            int? customer = plan.Category == DemoCategories.Sales ? s.NextInt(1, Customers.Length + 1) : null;
+            var (median, party) = plan.Category switch
             {
-                DemoCategories.Sales => (SalesMedian, "Satış faturası - Müşteri " + s.NextInt(1, 13).ToString("D2", CultureInfo.InvariantCulture)),
-                DemoCategories.RawMaterial => (RawMaterialMedian, "Hammadde alımı - Tedarikçi " + s.NextInt(1, 9).ToString("D2", CultureInfo.InvariantCulture)),
-                _ => (GeneralMedian, "Genel gider"),
+                DemoCategories.Sales => (SalesMedian, CustomerName(customer!.Value)),
+                DemoCategories.RawMaterial => (RawMaterialMedian, SupplierName(s.NextInt(1, 9))),
+                _ => (GeneralMedian, ""),
             };
 
             // A spike is one unusually large transaction on an otherwise ordinary day.
             var amount = median * Growth(plan.Date, options.AnnualGrowth) * plan.Magnitude;
-            rows.Add(Row(plan.Date, plan.Category, amount, description, plan.Id));
+            rows.Add(Row(plan.Date, plan.Category, amount, plan.Id) with { Customer = customer, Party = party });
         }
     }
 
@@ -391,6 +401,6 @@ public sealed class DemoDataGenerator(DemoDataOptions options)
 
     private static decimal Round2(double value) => Math.Round((decimal)value, 2, MidpointRounding.AwayFromZero);
 
-    private static PlannedTransaction Row(DateOnly date, string category, double amount, string description, string? anomalyId = null) =>
-        new(date, category, Round2(amount), CurrencyCode.TRY, description, anomalyId);
+    private static PlannedTransaction Row(DateOnly date, string category, double amount, string? anomalyId = null) =>
+        new(date, category, Round2(amount), CurrencyCode.TRY, "", anomalyId);
 }

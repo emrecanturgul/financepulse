@@ -74,6 +74,51 @@ Hafta sonları ve sabit tarihli resmî tatiller (1 Ocak, 23 Nisan, 1 Mayıs, 19 
 
 Üretilen veri ay sonu yığılmasını ve ağır kuyruğu gerçek verinin **yönünde** ama biraz daha **hafif** yansıtır; bu, anomali ölçümünde dedektörü zorlamayan, ancak takvim olaylarının yanlış alarm riskini gösteren makul bir ayardır. Bu farklar raporda sınırlılık olarak belirtilmelidir.
 
+### 3.5 Planlı akışlar, bütçeler ve nakit konumu (madde 46a, modül 1)
+Kod: `DemoDataGenerator.Planning.cs`. Bu bölüm rastgele sayı kullanmaz; mevcut işlemler ve anomali etiketleri değişmemiştir (bir test, varsayılan işlemlerin özetini sabitler). Tüm düzeyler varsayımdır.
+
+**Planlı akışlar** dönemin bitiş tarihinden sonra başlar; dönem içindeki bir ödeme zaten işlem olarak kayıtlıdır ve iki kez sayılmamalıdır.
+
+| Kalem | Kategori | Sıklık | Tarih |
+|---|---|---|---|
+| Aylık maaş ödemesi | Personel Giderleri | Aylık | 25'i |
+| Fabrika kirası (iki kayıt) | Kira | Aylık | 10'u; ikinci kayıt Ocak artışıyla başlar |
+| İşyeri sigorta poliçesi | Genel Giderler | Yıllık | bitiş + 20 gün |
+| Makine bakım ödemesi | Genel Giderler | Tek sefer | bitiş + 45 gün |
+| Sipariş avansı tahsilatı | Satış Gelirleri | Tek sefer | bitiş + 60 gün |
+
+Enerji ve vergi planlı değildir; tutarları önceden bilinmediği için tahmine bırakılır. **Madde 91a için uyarı:** Maaş ve kira geçmiş işlemlerde de vardır. Nakit takvimi bu iki kategoriyi tahmin serisinden çıkarmalıdır, yoksa hem plandan hem tahminden iki kez düşülür.
+
+**Bütçeler** beş gider kategorisi için son 12 ay ve sonraki 3 ay üretilir (75 kayıt): kategorinin beklenen aylık tutarı × 1,10. Hammadde bütçesi tedarikçi zammını ancak ertesi Ocak'ta yansıtır. İthalatın bütçesi yoktur (TL karşılığı kura bağlıdır), verginin de yoktur (satışı izler).
+
+**Nakit konumu:** Açılış bakiyesi bitiş tarihinde aylık maaşın 1,5 katı, asgari tampon 0,5 katıdır.
+
+### 3.6 Müşteriler, faturalar ve ödeme gecikmesi (madde 46a, modül 2)
+Kod: `DemoDataGenerator.Invoices.cs`. Her satış işlemi tam olarak bir faturanın tahsilatıdır; ödenmiş faturaların toplamı satış gelirine eşittir. İşlemler değişmemiştir: vade ve düzenleme tarihi, tahsilat tarihinden geriye doğru hesaplanır.
+
+**Gecikme (gün)** = müşterinin tipik gecikmesi + tutar etkisi + ay etkisi + normal gürültü; −10 ile 90 arasında sınırlanır. Tüm değerler varsayımdır.
+
+| Etken | Değer |
+|---|---|
+| Müşteri | 12 müşteri, tipik gecikme 0–45 gün, vade 30/45/60 gün, gürültü σ = 2–12 |
+| Tutar | Tutar iki katına çıktıkça +2 gün (−5 ile +8 arası) |
+| Vade ayı | Temmuz ve Ağustos +5, Aralık −3 |
+
+**Açık faturalar:** Aynı tahsilat süreci dönem bitişinden sonra 180 gün daha yürütülür; bitişten önce düzenlenmiş olanlar açık fatura olur. Böylece geç ödeyen müşterilerin açık bakiyedeki payı kendiliğinden yüksek çıkar.
+
+Varsayılan veride 907 ödenmiş, 46 açık fatura (14'ü vadesi geçmiş) vardır; ortalama gecikme 13,1 gündür. Gecikmeyi genel ortalamayla tahmin etmenin MAE'si 11,6 gün, müşteri ortalamasıyla 5,0 gündür (aynı veri üzerinde ölçülmüştür, test ayrımı yoktur). Madde 101c'deki modelin anlamlı sayılması için müşteri ortalamasını geçmesi gerekir.
+
+**Sınırlılıklar:** Gecikme kuralını biz yazdığımız için modelin bu verideki başarısı gerçek müşterilere genellenemez; raporda belirtilmelidir. Ayrıca satış tahmini açık faturaların tahsilatını da içerir; madde 101d ikisini doğrudan toplamamalıdır.
+
+### 3.7 İşlem açıklamaları (madde 46a, modül 3)
+Kod: `DemoDataGenerator.Descriptions.cs`. Kategori sınıflandırması (madde 101a) için etiketli metin sağlar; etiket, işlemin kendi kategorisidir. Yalnızca metin üretilir; tarih, tutar ve anomaliler değişmez.
+
+Her kategorinin 5–11 cümle kalıbı vardır (müşteri/tedarikçi, ay, belge no ile doldurulur). Gerçek banka ve muhasebe metinlerindeki kusurlar eklenir; oranlar varsayımdır: %25 tamamı büyük harf, %20 Türkçe karaktersiz, %8 bir harf eksik, %6 kategorisi metinden anlaşılamayan genel ifade ("Giden EFT 14192").
+
+Zamana göre %80/%20 ayrımda basit bir Naive Bayes %97,0 doğruluk ve 0,94 makro F1 verir; her işleme "Satış" demek %53,6 doğruluk verir. Madde 101a'daki ML.NET modeli bu değerlerle karşılaştırılmalıdır.
+
+**Sınırlılık:** Kalıplar sınırlı sayıda ve elle yazılmış olduğundan aynı cümleler eğitim ve test bölümlerinde tekrar eder. Yüksek doğruluk, gerçek işletme metinlerinde aynı başarının elde edileceğini göstermez; raporda belirtilmelidir.
+
 ## 4. Gömülü anomaliler ve etiketler (madde 46)
 
 Anomaliler, verinin ilk %25'inden sonra (modelin temiz geçmişi olsun diye) ve %95'ine kadar yedi bölmeye yayılır. Takvim kaynaklı günler (ay sonu, yıl sonu, ayın ilk ve 20. iş günü, ayın 24'ünden sonrası) anomali olarak **seçilmez**; bu günlerin yığılmaları gerçek desen olup etiketsizdir. Dolayısıyla dedektör bunlara alarm verirse yanlış pozitif sayılmalıdır.
@@ -127,7 +172,7 @@ dotnet run --project src/FinPulse.DemoData -- [--replace] [--seed N] [--start yy
 **Seçim ve gerekçe:** Ayrı bir konsol projesi (`src/FinPulse.DemoData`, `FinPulse.slnx`'e eklendi). Geliştirme amaçlı bir HTTP uç noktası, üretim API'sine yalnızca demo için bir saldırı yüzeyi ve yetki istisnası eklerdi; konsol projesi ise API'den bağımsızdır, Infrastructure'a başvurur (Application'a Infrastructure üzerinden ulaşır), böylece domain kurucularını ve `ExchangeRateLookup`'ı doğrudan kullanır. Üretici mantığı (`Generation/`) veritabanından bağımsız saf koddur ve test projesinden doğrudan çağrılabilir.
 
 - **Bağlantı:** API ile aynı user-secrets kimliği; ya da `ConnectionStrings__FinPulse` ortam değişkeni. `Production` ortamında çalışmayı reddeder.
-- **Oluşturulanlar:** "Demo Ambalaj Sanayi A.Ş." şirketi, `manager@finpulse.local` (Manager) ve `viewer@finpulse.local` (Viewer) kullanıcıları, 8 kategori, işlemler, 3 döviz pozisyonu (USD kredi borcu 350.000, EUR tedarikçi borcu 120.000, USD ihracat alacağı 150.000; vadeler bitiş tarihinden 30–90 gün sonra).
+- **Oluşturulanlar:** "Demo Ambalaj Sanayi A.Ş." şirketi, `manager@finpulse.local` (Manager) ve `viewer@finpulse.local` (Viewer) kullanıcıları, 8 kategori, işlemler, 3 döviz pozisyonu (USD kredi borcu 350.000, EUR tedarikçi borcu 120.000, USD ihracat alacağı 150.000; vadeler bitiş tarihinden 30–90 gün sonra), planlı nakit akışları, aylık bütçeler, 12 müşteri ve faturaları, şirketin açılış bakiyesi ile asgari tamponu.
 - **Parolalar:** Her çalıştırmada rastgele (16 karakter) üretilir, **yalnızca konsola bir kez** yazılır; hiçbir yerde saklanmaz.
 - **İki kez çalıştırma:** Demo şirketi varsa komut **reddeder** (çıkış kodu 2). `--replace` verilirse yalnızca bu şirketi (adı sabit, tüm kullanıcıları `@finpulse.local`) tek işlemle siler ve yeniden oluşturur. Başka bir şirkete ait demo e-postası ya da demo olmayan kullanıcı bulursa hiçbir şey silmeden durur. Tüm yazma işlemi tek veritabanı işlemindedir.
 - **Kur:** Yüklemeden önce `POST /api/exchange-rates/import` ile TCMB kurları içe aktarılmalıdır; aksi hâlde ithalat satırları sabit kurla yazılır ve uyarı basılır.

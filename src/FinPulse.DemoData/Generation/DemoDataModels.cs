@@ -20,7 +20,14 @@ public sealed record PlannedTransaction(
     decimal Amount,
     CurrencyCode Currency,
     string Description,
-    string? AnomalyId);
+    string? AnomalyId)
+{
+    // Set on sales rows only: which customer paid (1-based).
+    public int? Customer { get; init; }
+
+    // Name used in the description of sales and raw material rows; empty elsewhere.
+    public string Party { get; init; } = "";
+}
 
 // Ground truth for task 97. StartDate/EndDate are the same day for point anomalies;
 // for a level shift StartDate is the change point and EndDate the last day of the series.
@@ -34,10 +41,37 @@ public sealed record AnomalyLabel(
     double Magnitude,
     string Description);
 
+// A known future payment or collection; direction comes from the category, amounts are in TRY.
+public sealed record PlannedFlowSpec(
+    string CategoryName,
+    string Description,
+    decimal Amount,
+    RecurrenceFrequency Frequency,
+    DateOnly StartDate,
+    DateOnly? EndDate);
+
+public sealed record BudgetSpec(string CategoryName, DateOnly Month, decimal Amount);
+
+public sealed record CashPositionSpec(decimal OpeningBalance, DateOnly AsOf, decimal MinimumBuffer);
+
+// PaidDate is null while the invoice is open at the end of the period. Amounts are in TRY.
+public sealed record InvoiceSpec(
+    string CustomerName,
+    string Number,
+    decimal Amount,
+    DateOnly IssueDate,
+    DateOnly DueDate,
+    DateOnly? PaidDate);
+
 public sealed record DemoDataSet(
     IReadOnlyList<CategorySpec> Categories,
     IReadOnlyList<PlannedTransaction> Transactions,
-    IReadOnlyList<AnomalyLabel> Anomalies);
+    IReadOnlyList<AnomalyLabel> Anomalies,
+    IReadOnlyList<PlannedFlowSpec> PlannedFlows,
+    IReadOnlyList<BudgetSpec> Budgets,
+    CashPositionSpec CashPosition,
+    IReadOnlyList<string> Customers,
+    IReadOnlyList<InvoiceSpec> Invoices);
 
 public sealed record DemoDataOptions
 {

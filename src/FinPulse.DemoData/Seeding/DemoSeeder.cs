@@ -20,6 +20,11 @@ public sealed record SeedResult(
     string ViewerPassword,
     int TransactionCount,
     int FxPositionCount,
+    int PlannedFlowCount,
+    int BudgetCount,
+    int CustomerCount,
+    int PaidInvoiceCount,
+    int OpenInvoiceCount,
     int FallbackRateCount,
     IReadOnlyList<LabelRecord> Labels);
 
@@ -91,11 +96,36 @@ public sealed class DemoSeeder(AppDbContext db, IPasswordHasher hasher)
 
         var positions = BuildFxPositions(company.Id, end);
 
+        var plannedAt = new DateTimeOffset(end.ToDateTime(new TimeOnly(9, 0)), TimeSpan.Zero);
+        var plannedFlows = data.PlannedFlows
+            .Select(p => new PlannedCashFlow(categories[p.CategoryName], p.Description, new Money(p.Amount, CurrencyCode.TRY),
+                p.Frequency, p.StartDate, p.EndDate, plannedAt))
+            .ToList();
+        var budgets = data.Budgets
+            .Select(b => new Budget(categories[b.CategoryName], b.Month, b.Amount, plannedAt))
+            .ToList();
+        var customers = data.Customers.ToDictionary(name => name,
+            name => new Counterparty(company.Id, name, CounterpartyKind.Customer, null, company.CreatedAt));
+        var invoices = data.Invoices.Select(spec =>
+        {
+            var issuedAt = new DateTimeOffset(spec.IssueDate.ToDateTime(new TimeOnly(9, 0)), TimeSpan.Zero);
+            var invoice = new Invoice(customers[spec.CustomerName], spec.Number, new Money(spec.Amount, CurrencyCode.TRY),
+                spec.IssueDate, spec.DueDate, issuedAt);
+            if (spec.PaidDate is { } paidDate)
+                invoice.MarkPaid(paidDate);
+            return invoice;
+        }).ToList();
+        company.SetCashPosition(data.CashPosition.OpeningBalance, data.CashPosition.AsOf, data.CashPosition.MinimumBuffer);
+
         db.Companies.Add(company);
         db.Users.AddRange(manager, viewer);
         db.Categories.AddRange(categories.Values);
         db.Transactions.AddRange(transactions);
         db.FxPositions.AddRange(positions);
+        db.PlannedCashFlows.AddRange(plannedFlows);
+        db.Budgets.AddRange(budgets);
+        db.Counterparties.AddRange(customers.Values);
+        db.Invoices.AddRange(invoices);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
@@ -109,7 +139,8 @@ public sealed class DemoSeeder(AppDbContext db, IPasswordHasher hasher)
         }).ToList();
 
         return new SeedResult(company.Id, ManagerEmail, ViewerEmail, managerPassword, viewerPassword,
-            transactions.Count, positions.Count, fallbackCount, labels);
+            transactions.Count, positions.Count, plannedFlows.Count, budgets.Count,
+            customers.Count, invoices.Count(i => i.PaidDate is not null), invoices.Count(i => i.PaidDate is null), fallbackCount, labels);
     }
 
     private static List<FxPosition> BuildFxPositions(Guid companyId, DateOnly end)
