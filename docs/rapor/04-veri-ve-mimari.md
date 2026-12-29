@@ -1,6 +1,6 @@
 # 4. VERİ KAYNAKLARI VE SİSTEM MİMARİSİ (Taslak)
 
-> Madde 53. İlk taslak; bölüm numarası rapor birleştirilirken (madde 159) kesinleşecek. Gerçek zamanlı iletim ayrıntıları madde 78'de genişletilecek.
+> Madde 53. İlk taslak; bölüm numarası rapor birleştirilirken (madde 159) kesinleşecek. Gerçek zamanlı iletimin ayrıntıları: `04-3-gercek-zamanli-mimari.md`.
 > `[doğrula]` işaretli bilgiler rapora girmeden önce birincil kaynaktan kontrol edilmelidir.
 
 ## 4.1 Veri kaynakları
@@ -61,7 +61,7 @@ Kur verisinin izlediği yol şöyledir: Arka plan servisi EVDS'ten yeni kurları
 
 Gerçek zamanlılık, istemcinin sürekli sorgu atması yerine sunucunun değişiklik olduğunda haber vermesi (push) olarak ele alınmıştır. Kur verisi şirkete özel olmadığı için tüm bağlantılara, bütçe eşiği uyarısı gibi şirkete özel mesajlar ise yalnızca o şirketin grubuna gönderilmektedir. Bir bağlantının hangi gruba gireceği, istemcinin gönderdiği bir değere göre değil, doğrulanmış kimlik belirtecindeki şirket bilgisine göre belirlenmektedir. Mesaj gönderimindeki bir hata iş işlemini (ör. işlem kaydını) başarısız kılmamaktadır.
 
-TCMB kurları günde bir kez açıkladığından, "gerçek zamanlı" ifadesi bu çalışmada yeni veri oluştuğunda panelin kullanıcı müdahalesi olmadan güncellenmesini ifade etmektedir (bkz. 1.5). Gösterim sırasında panelin davranışının gözlemlenebilmesi için yalnızca geliştirme ortamında çalışan bir demo modu bulunmaktadır. Bu mod simüle edilmiş kurları belirli aralıklarla küçük oranlarda değiştirmektedir. Üretim ortamında bu mod açılamamaktadır. Uçtan uca yapılan ilk ölçümde, kurun kaydedilmesinden mesajın istemciye ulaşmasına kadar geçen süre aynı makinede yaklaşık 6 ms olarak gözlenmiştir `[madde 77: daha uzun bir ölçüm serisiyle ortanca ve dağılım verilecek]`.
+TCMB kurları günde bir kez açıkladığından, "gerçek zamanlı" ifadesi bu çalışmada yeni veri oluştuğunda panelin kullanıcı müdahalesi olmadan güncellenmesini ifade etmektedir (bkz. 1.5). Gösterim sırasında panelin davranışının gözlemlenebilmesi için yalnızca geliştirme ortamında çalışan bir demo modu bulunmaktadır. Bu mod simüle edilmiş kurları belirli aralıklarla küçük oranlarda değiştirmektedir. Üretim ortamında bu mod açılamamaktadır. Aynı makinede 100 mesajla yapılan ölçümde iletim gecikmesinin ortancası, ölçüm çözünürlüğü olan yaklaşık 1 ms düzeyinde kalmıştır (bkz. 4.3.8).
 
 ### 4.2.4 Güvenlik
 
