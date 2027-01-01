@@ -1,7 +1,7 @@
-namespace FinPulse.DemoData.Generation;
+namespace FinPulse.Application.Common;
 
-// Fixed-date public holidays only. Religious holidays move every year and are left out on purpose;
-// the demo only needs a plausible calendar, not an official one.
+// Fixed-date public holidays only. Religious holidays move every year and are left out on purpose:
+// they count as business days, so a forecast series shows them as days without cash flow.
 public static class TurkishBusinessCalendar
 {
     private static readonly (int Month, int Day)[] FixedHolidays =

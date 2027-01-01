@@ -1,4 +1,5 @@
 using System.Globalization;
+using FinPulse.Application.Common;
 using FinPulse.Domain.Enums;
 using FinPulse.Domain.ValueObjects;
 
