@@ -1,3 +1,4 @@
+using FinPulse.Application.Common;
 using FinPulse.DemoData.Generation;
 using FinPulse.Domain.ValueObjects;
 

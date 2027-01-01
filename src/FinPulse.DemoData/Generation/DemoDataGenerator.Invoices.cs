@@ -1,4 +1,5 @@
 using System.Globalization;
+using FinPulse.Application.Common;
 
 namespace FinPulse.DemoData.Generation;
 
